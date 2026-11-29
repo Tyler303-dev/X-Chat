@@ -163,6 +163,8 @@
 
   let currentUser = null;
   let currentRoomId = null;
+  let justSentContent = '';
+  let justSentAt = 0;
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
@@ -222,7 +224,6 @@
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
 
-    // Timestamp - "Today 2:34 PM" or "Nov 29, 2:34 PM"
     let timeText = 'Just now';
     if (msg.created_at) {
       const d = new Date(msg.created_at);
@@ -252,6 +253,10 @@
   function listenForNewMessages() {
     supabaseClient.channel('chat-room')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
+        // FIX: If this is MY message that I just sent, skip it - I already showed it as "You"
+        if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) {
+          return;
+        }
         const { data } = await supabaseClient.from('profiles').select('username, avatar_url').eq('id', payload.new.user_id).maybeSingle();
         addMessageToScreen({ ...payload.new, profiles: data });
         messageList.scrollTop = messageList.scrollHeight;
@@ -262,6 +267,10 @@
   async function sendMessage() {
     const text = messageInput.value.trim();
     if (!text || !currentUser) return;
+
+    // Remember what I just sent so realtime knows to skip the duplicate
+    justSentContent = text;
+    justSentAt = Date.now();
 
     addMessageToScreen({
       content: text,
