@@ -5,11 +5,11 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="generator" content="RocketCake">
 	<title>Home</title>
-	<link rel="stylesheet" type="text/css" href="index_html.css?h=e48b5178">
+	<link rel="stylesheet" type="text/css" href="index_html.css?h=e9fc1212">
 </head>
 <body>
 <div class="textstyle1">
-<link rel="icon" type="image/png" href="rc_images/x-chat_icon_only.png"><div id="html_19927b9e"><!-- X-CHAT BACKGROUND ONLY -->
+<link rel="icon" type="image/png" href="rc_images/xchat_icon_only.png"><div id="html_19927b9e"><!-- X-CHAT BACKGROUND ONLY -->
 <style>
   .xchat-bg {
     position: fixed;
@@ -112,19 +112,45 @@
 <div style="clear:both"></div></div></div>  </div>
 <div class="textstyle1">
 <div id="container_545b6478"><div id="container_545b6478_padding" ><div class="textstyle1"><h1 id="heading_2c0dbea0">X-Chat</h1></div>
-<div style="clear:both"></div></div></div><div id="container_121cac33"><div id="container_121cac33_padding" ><div class="textstyle2"><div id="container_75b17a31"><div id="container_75b17a31_padding" ></div></div></div>
+<div style="clear:both"></div></div></div><div id="container_121cac33"><div id="container_121cac33_padding" ><div class="textstyle2"><div id="container_75b17a31"><div id="container_75b17a31_padding" ><div class="textstyle1"><div id="menu_45af676f"><div  class="menuholder1"><a href="javascript:void(0);" tabindex="-1" aria-label="&#8801;" >
+	<div id="menuentry_2d59430d"  class="menustyle1 menu_45af676f_mainMenuEntry mobileEntry">
+		<div class="menuentry_text1">
+  <span class="textstyle3">&#8801;</span>
+		</div>
+	</div>
+</a>
+<a href="profile.html" style="text-decoration:none" tabindex="-1">
+	<div id="menuentry_7c354a4e"  class="menustyle2 menu_45af676f_mainMenuEntry normalEntry">
+		<div class="menuentry_text2">
+  <span class="textstyle4">My Profile</span>
+		</div>
+	</div>
+</a>
+
+	<script type="text/javascript" src="rc_images/wsp_menu.js"></script>
+	<script type="text/javascript">
+		var js_menu_45af676f= new wsp_menu('menu_45af676f', 'menu_45af676f', 10, "fadeMenus ", true, {generateAriaLabels: true, setUsefulTabIndices: true, mobileMenuIsFullscreen: true, mobileMenuCloseButtonColor: '#0A0A0A', menuPaddingUsed: 10, mobileMenuAnimations: ['fadeMenus'], closeWhenMouseOut: false} );
+
+		js_menu_45af676f.createMenuForItem('menuentry_2d59430d', ["  <span class=\"textstyle4\">My Profile</span> ", 'profile.html', '']
+		                                   , true);
+		js_menu_45af676f.createMenuForItem('menuentry_7c354a4e', []);
+
+	</script>
+</div></div></div>
+<div style="clear:both"></div></div></div></div>
 <div style="clear:both"></div></div></div><div id="container_612518cb"><div id="container_612518cb_padding" ><div class="textstyle2"><h2 id="room-name">[Room Name]</h2></div>
 <div style="clear:both"></div></div></div><div id="container_3720dca3"><div id="container_3720dca3_padding" ><div class="textstyle2"><div id="message-list"><div id="message-list_padding" ></div></div></div>
 <div class="textstyle1"><div id="container_3ed1db06"><div id="container_3ed1db06_padding" ><div class="textstyle2"><input type="text" value="" title="Type your message here. [Max lenth = 150 Characters]" name="TextEdit1"  placeholder="    Start Chatting: 150 Characters per message" maxlength="150"  id="message-input" >
 </div>
 <div style="clear:both"></div></div></div><div id="container_144d08a2"><div id="container_144d08a2_padding" ><div class="textstyle2">  <div id="send-btn">
     <div class="vcenterstyle1"><div class="vcenterstyle2">      <div class="textstyle2">
-        <span class="textstyle3">Send</span>
+        <span class="textstyle5">Send</span>
         </div>
       </div></div>
     </div>
 </div>
 <div style="clear:both"></div></div></div></div>
+<div class="textstyle2"><h3 id="heading_5262543c">&#169; 2026 X-Chat by Tyler O'Dell. All rights reserved.</h3></div>
 <div style="clear:both"></div></div></div>  </div>
 <div class="textstyle2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -181,26 +207,35 @@
     for (const msg of messages || []) {
       const { data: profile } = await supabaseClient
         .from('profiles')
-        .select('username')
+        .select('username, avatar_url')
         .eq('id', msg.user_id)
-        .single();
+        .maybeSingle();
       addMessageToScreen({ ...msg, profiles: profile });
     }
     messageList.scrollTop = messageList.scrollHeight;
   }
 
-   function addMessageToScreen(msg) {
+  function addMessageToScreen(msg) {
     const div = document.createElement('div');
-    div.style.cssText = "padding:10px 14px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
+    div.style.cssText = "display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
+
+    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
-    div.innerHTML = `<b style="color:#0E5AA8;">${name}</b><br><span style="color:#0A2A5E;">${msg.content}</span>`;
+
+    div.innerHTML = `
+      <img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'">
+      <div style="flex:1;">
+        <b style="color:#0E5AA8;">${name}</b><br>
+        <span style="color:#0A2A5E;">${msg.content}</span>
+      </div>
+    `;
     messageList.appendChild(div);
   }
 
   function listenForNewMessages() {
     supabaseClient.channel('chat-room')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
-        const { data } = await supabaseClient.from('profiles').select('username').eq('id', payload.new.user_id).single();
+        const { data } = await supabaseClient.from('profiles').select('username, avatar_url').eq('id', payload.new.user_id).maybeSingle();
         addMessageToScreen({ ...payload.new, profiles: data });
         messageList.scrollTop = messageList.scrollHeight;
       })
@@ -210,13 +245,20 @@
   async function sendMessage() {
     const text = messageInput.value.trim();
     if (!text || !currentUser) return;
+
+    addMessageToScreen({
+      content: text,
+      profiles: { username: 'You', avatar_url: '' }
+    });
+    messageList.scrollTop = messageList.scrollHeight;
+    messageInput.value = '';
+
     const { error } = await supabaseClient.from('messages').insert({
       room_id: currentRoomId,
       user_id: currentUser.id,
       content: text
     });
     if (error) alert("Send error: " + error.message);
-    messageInput.value = '';
   }
 
   sendBtn?.addEventListener('click', sendMessage);
