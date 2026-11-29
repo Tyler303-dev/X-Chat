@@ -321,7 +321,7 @@
     const roomNameEl = document.getElementById('room-name');
     if (roomNameEl) {
       if (currentRoom.is_official) {
-        roomNameEl.innerHTML = `#${currentRoom.name} <img src="rc_images/badges/official.png" title="Official X-Chat Room" style="width:26px; height:26px; object-fit:contain; vertical-align:middle; margin-left:6px;">`;
+        roomNameEl.innerHTML = `#${currentRoom.name} <img src="rc_images/badges/official_room.png" title="Official X-Chat Room" style="width:26px; height:26px; object-fit:contain; vertical-align:middle; margin-left:6px;">`;
       } else {
         roomNameEl.textContent = '#' + currentRoom.name;
       }
