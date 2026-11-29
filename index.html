@@ -170,6 +170,7 @@
   let currentChannel = null;
   let justSentContent = '';
   let justSentAt = 0;
+  let seenMessageIds = new Set();
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
@@ -365,7 +366,8 @@
 
   async function switchRoom(roomId) {
     currentRoomId = roomId;
-    if (currentChannel) { supabaseClient.removeChannel(currentChannel); currentChannel = null; }
+    if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
+    seenMessageIds.clear();
     loadRooms();
   }
 
@@ -427,6 +429,7 @@
     const { data: messages, error } = await supabaseClient.from('messages').select('*').eq('room_id', currentRoomId).order('created_at', { ascending: true }).limit(50);
     if (error) { console.log("Load error:", error.message); return; }
     messageList.innerHTML = '';
+    seenMessageIds.clear();
     for (const msg of messages || []) {
       const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', msg.user_id).maybeSingle();
       addMessageToScreen({ ...msg, profiles: profile });
@@ -435,6 +438,11 @@
   }
 
   function addMessageToScreen(msg) {
+    // FIX: Don't show the same message ID twice
+    if (msg.id) {
+      if (seenMessageIds.has(msg.id)) return;
+      seenMessageIds.add(msg.id);
+    }
     const div = document.createElement('div');
     div.style.cssText = "display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
@@ -478,10 +486,14 @@
     messageList.appendChild(div);
   }
 
-  function listenForNewMessages() {
+  async function listenForNewMessages() {
+    // FIX: Kill old listener before making a new one
+    if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
     currentChannel = supabaseClient.channel('chat-room-' + currentRoomId)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
         if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) return;
+        // FIX: Skip if we already showed this ID
+        if (seenMessageIds.has(payload.new.id)) return;
         const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', payload.new.user_id).maybeSingle();
         addMessageToScreen({ ...payload.new, profiles: data });
         messageList.scrollTop = messageList.scrollHeight;
@@ -495,6 +507,7 @@
     if (!canSendInRoom()) { alert("This room is read-only - only staff / room owner can post here."); return; }
     justSentContent = text;
     justSentAt = Date.now();
+    // For your own messages, we show it instantly without an ID - realtime will be ignored via justSent check
     addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } });
     messageList.scrollTop = messageList.scrollHeight;
     messageInput.value = '';
