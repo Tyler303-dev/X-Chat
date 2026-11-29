@@ -209,7 +209,7 @@
     for (const msg of messages || []) {
       const { data: profile } = await supabaseClient
         .from('profiles')
-        .select('username, avatar_url')
+        .select('username, avatar_url, role')
         .eq('id', msg.user_id)
         .maybeSingle();
       addMessageToScreen({ ...msg, profiles: profile });
@@ -223,6 +223,23 @@
 
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
+    const role = msg.profiles?.role || 'user';
+
+    // Custom IMAGE badges - no text, just the icon
+    let badgeHtml = '';
+    if (role === 'owner') {
+      badgeHtml = `<img src="rc_images/badges/owner.png" title="Owner" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    } else if (role === 'admin') {
+      badgeHtml = `<img src="rc_images/badges/admin.png" title="Admin" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    } else if (role === 'mod') {
+      badgeHtml = `<img src="rc_images/badges/mod.png" title="Moderator" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    } else if (role === 'verified') {
+      badgeHtml = `<img src="rc_images/badges/verified.png" title="Verified" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    } else if (role === 'vip') {
+      badgeHtml = `<img src="rc_images/badges/vip.png" title="VIP" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    } else if (role === 'test') {
+      badgeHtml = `<img src="rc_images/badges/test.png" title="Test Account" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    }
 
     let timeText = 'Just now';
     if (msg.created_at) {
@@ -240,8 +257,8 @@
     div.innerHTML = `
       <img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'">
       <div style="flex:1;">
-        <div style="display:flex; gap:8px; align-items:center;">
-          <b style="color:#0E5AA8;">${name}</b>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <b style="color:#0E5AA8;">${name}</b>${badgeHtml}
           <span style="font-size:11px; color:#6b7a8f;">${timeText}</span>
         </div>
         <div style="color:#0A2A5E; margin-top:2px;">${msg.content}</div>
@@ -253,11 +270,10 @@
   function listenForNewMessages() {
     supabaseClient.channel('chat-room')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
-        // FIX: If this is MY message that I just sent, skip it - I already showed it as "You"
         if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) {
           return;
         }
-        const { data } = await supabaseClient.from('profiles').select('username, avatar_url').eq('id', payload.new.user_id).maybeSingle();
+        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role').eq('id', payload.new.user_id).maybeSingle();
         addMessageToScreen({ ...payload.new, profiles: data });
         messageList.scrollTop = messageList.scrollHeight;
       })
@@ -268,14 +284,13 @@
     const text = messageInput.value.trim();
     if (!text || !currentUser) return;
 
-    // Remember what I just sent so realtime knows to skip the duplicate
     justSentContent = text;
     justSentAt = Date.now();
 
     addMessageToScreen({
       content: text,
       created_at: new Date().toISOString(),
-      profiles: { username: 'You', avatar_url: '' }
+      profiles: { username: 'You', avatar_url: '', role: 'owner' }
     });
     messageList.scrollTop = messageList.scrollHeight;
     messageInput.value = '';
