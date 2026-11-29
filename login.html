@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html> 
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="generator" content="RocketCake">
+	<title>Login / Signup</title>
+	<link rel="stylesheet" type="text/css" href="login_html.css?h=6b88eef7">
+</head>
+<body>
+<div class="textstyle1">
+<div id="html_9a7b9c9"><!-- X-CHAT BACKGROUND ONLY -->
+<style>
+  .xchat-bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(135deg, #0a2a5e 0%, #0e5aa8 35%, #2aa5d8 65%, #7fe0ff 100%);
+  }
+
+  .xchat-bg-glow {
+    position: absolute;
+    inset: -20%;
+    background:
+      radial-gradient(circle at 20% 20%, rgba(255,255,255,0.55) 0%, transparent 40%),
+      radial-gradient(circle at 80% 30%, rgba(127,224,255,0.8) 0%, transparent 45%),
+      radial-gradient(circle at 50% 90%, rgba(0,120,255,0.6) 0%, transparent 50%);
+    animation: bg-drift 18s ease-in-out infinite alternate;
+  }
+
+  @keyframes bg-drift {
+    from { transform: translate(0,0) scale(1); }
+    to { transform: translate(30px,-30px) scale(1.08); }
+  }
+
+  .xchat-bg-shine {
+    position: absolute;
+    top: -20%;
+    left: -30%;
+    width: 45%;
+    height: 140%;
+    background: linear-gradient(105deg, transparent, rgba(255,255,255,0.35) 50%, transparent);
+    transform: rotate(15deg);
+    animation: bg-shine 7s ease-in-out infinite;
+  }
+
+  @keyframes bg-shine {
+    0%, 55% { left: -40%; opacity: 0; }
+    60% { opacity: 1; }
+    100% { left: 130%; opacity: 0; }
+  }
+
+  .bubble {
+    position: absolute;
+    bottom: -120px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.25) 35%, rgba(120,200,255,0.35) 65%, rgba(255,255,255,0.15));
+    border: 1px solid rgba(255,255,255,0.7);
+    box-shadow: inset -6px -8px 18px rgba(255,255,255,0.5);
+    animation: float-up linear infinite;
+  }
+
+  .bubble::after {
+    content: "";
+    position: absolute;
+    top: 12%;
+    left: 18%;
+    width: 45%;
+    height: 28%;
+    background: rgba(255,255,255,0.85);
+    border-radius: 50%;
+    filter: blur(2px);
+  }
+
+  @keyframes float-up {
+    0% { transform: translateY(0); opacity: 0; }
+    10% { opacity: 1; }
+    100% { transform: translateY(-115vh) translateX(40px); opacity: 0; }
+  }
+
+  /* Keeps your content on top of the background */
+  .xchat-page {
+    position: relative;
+    z-index: 2;
+  }
+</style>
+
+<div class="xchat-bg">
+  <div class="xchat-bg-glow"></div>
+  <div class="xchat-bg-shine"></div>
+</div>
+
+<script>
+  const bg = document.querySelector('.xchat-bg');
+  for (let i = 0; i < 22; i++) {
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    const size = Math.random() * 90 + 18;
+    b.style.width = size + 'px';
+    b.style.height = size + 'px';
+    b.style.left = Math.random() * 100 + '%';
+    b.style.animationDuration = (Math.random() * 14 + 9) + 's';
+    b.style.animationDelay = (Math.random() * -18) + 's';
+    bg.appendChild(b);
+  }
+</script></div>
+  </div>
+<div class="textstyle2">
+<div id="container_3892caa9"><div id="container_3892caa9_padding" ><div class="textstyle1"><img src="rc_images/xchat_icon_only.png" width="1600" height="1600" id="img_541cc4d" alt="" title="" /><h1 id="heading_1ed498b3">X-Chat</h1></div>
+<div style="clear:both"></div></div></div><h1 id="heading_6a636fcf">Login or Signup</h1>  </div>
+<div class="textstyle1">
+<div id="container_6f97004c"><div id="container_6f97004c_padding" ><div class="textstyle2"><div id="container_ea1f96b"><div id="container_ea1f96b_padding" ><div class="textstyle1"><div id="container_4af4fd3"><div id="container_4af4fd3_padding" ><div class="textstyle2"><input type="text" value="" title="" name="TextEdit2"  placeholder="Email:" maxlength="150"  id="login-email" >
+</div>
+<div style="clear:both"></div></div></div><div id="container_cab829f"><div id="container_cab829f_padding" ><div class="textstyle2"><input type="text" value="" title="" name="TextEdit2"  placeholder="Password:"  id="login-password" >
+</div>
+<div style="clear:both"></div></div></div><div id="container_65d4ce54"><div id="container_65d4ce54_padding" ><div class="textstyle2">  <div id="login-btn">
+    <div class="vcenterstyle1"><div class="vcenterstyle2">      <div class="textstyle2">
+        <span class="textstyle3">Login</span>
+        </div>
+      </div></div>
+    </div>
+</div>
+<div style="clear:both"></div></div></div><div id="container_63748a78"><div id="container_63748a78_padding" ><div class="textstyle2">  <div id="signup-btn">
+    <div class="vcenterstyle1"><div class="vcenterstyle2">      <div class="textstyle2">
+        <span class="textstyle3">Sign-up</span>
+        </div>
+      </div></div>
+    </div>
+</div>
+<div style="clear:both"></div></div></div></div>
+<div style="clear:both"></div></div></div></div>
+<div style="clear:both"></div></div></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  const SUPABASE_URL = "https://skwvzcmocvvspkdwkqpn.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI";
+
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  document.getElementById('signup-btn')?.addEventListener('click', async () => {
+    const email = document.getElementById('login-email').value;
+    const password = document.getElementById('login-password').value;
+    if (!email || !password) return alert("Enter an email and password first");
+
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) return alert(error.message);
+
+    // Make a profile row so your username shows in chat
+    if (data.user) {
+      await supabase.from('profiles').insert({
+        id: data.user.id,
+        username: email.split('@')[0]
+      });
+    }
+    alert("Account created! Now click Log In.");
+  });
+
+  document.getElementById('login-btn')?.addEventListener('click', async () => {
+    const email = document.getElementById('login-email').value;
+    const password = document.getElementById('login-password').value;
+    if (!email || !password) return alert("Enter an email and password first");
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return alert(error.message);
+
+    window.location.href = 'index.html';
+  });
+</script>  </div>
+</body>
+</html>
