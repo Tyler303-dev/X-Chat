@@ -179,10 +179,9 @@
       window.location.href = 'login.html';
       return;
     }
-    // Load YOUR real profile once so instant messages show your real name + pfp + badge
     const { data: profile } = await supabaseClient
       .from('profiles')
-      .select('username, avatar_url, role')
+      .select('username, avatar_url, role, badges')
       .eq('id', currentUser.id)
       .maybeSingle();
     currentProfile = profile;
@@ -217,7 +216,7 @@
     for (const msg of messages || []) {
       const { data: profile } = await supabaseClient
         .from('profiles')
-        .select('username, avatar_url, role')
+        .select('username, avatar_url, role, badges')
         .eq('id', msg.user_id)
         .maybeSingle();
       addMessageToScreen({ ...msg, profiles: profile });
@@ -231,22 +230,29 @@
 
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
-    const role = msg.profiles?.role || 'user';
 
-    // Custom IMAGE badges - no text, just the icon
+    // MULTIPLE BADGES - use badges list if it exists, otherwise fall back to old single role
+    let userBadges = msg.profiles?.badges;
+    if (!userBadges || userBadges.length === 0) {
+      const oldRole = msg.profiles?.role || 'user';
+      userBadges = oldRole === 'user' ? [] : [oldRole];
+    }
+
+    const badgeMap = {
+      owner: { file: 'owner.png', title: 'Owner' },
+      admin: { file: 'admin.png', title: 'Admin' },
+      mod: { file: 'mod.png', title: 'Moderator' },
+      verified: { file: 'verified.png', title: 'Verified' },
+      vip: { file: 'vip.png', title: 'VIP' },
+      test: { file: 'test.png', title: 'Test Account' }
+    };
+
     let badgeHtml = '';
-    if (role === 'owner') {
-      badgeHtml = `<img src="rc_images/badges/owner.png" title="Owner" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
-    } else if (role === 'admin') {
-      badgeHtml = `<img src="rc_images/badges/admin.png" title="Admin" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
-    } else if (role === 'mod') {
-      badgeHtml = `<img src="rc_images/badges/mod.png" title="Moderator" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
-    } else if (role === 'verified') {
-      badgeHtml = `<img src="rc_images/badges/verified.png" title="Verified" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
-    } else if (role === 'vip') {
-      badgeHtml = `<img src="rc_images/badges/vip.png" title="VIP" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
-    } else if (role === 'test') {
-      badgeHtml = `<img src="rc_images/badges/test.png" title="Test Account" style="width:20px; height:20px; object-fit:contain; vertical-align:middle;">`;
+    for (const b of userBadges) {
+      const info = badgeMap[b];
+      if (info) {
+        badgeHtml += `<img src="rc_images/badges/${info.file}" title="${info.title}" style="width:20px; height:20px; object-fit:contain; vertical-align:middle; margin-left:2px;">`;
+      }
     }
 
     let timeText = 'Just now';
@@ -281,7 +287,7 @@
         if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) {
           return;
         }
-        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role').eq('id', payload.new.user_id).maybeSingle();
+        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', payload.new.user_id).maybeSingle();
         addMessageToScreen({ ...payload.new, profiles: data });
         messageList.scrollTop = messageList.scrollHeight;
       })
@@ -295,11 +301,10 @@
     justSentContent = text;
     justSentAt = Date.now();
 
-    // Use YOUR real profile instead of "You"
     addMessageToScreen({
       content: text,
       created_at: new Date().toISOString(),
-      profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user' }
+      profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] }
     });
     messageList.scrollTop = messageList.scrollHeight;
     messageInput.value = '';
