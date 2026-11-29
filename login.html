@@ -138,25 +138,20 @@
 <div style="clear:both"></div></div></div></div>
 <div style="clear:both"></div></div></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-  const SUPABASE_URL = "https://skwvzcmocvvspkdwkqpn.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI";
-
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.mySupabase = window.mySupabase || window.supabase.createClient(
+    "https://skwvzcmocvvspkdwkqpn.supabase.co",
+    "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI"
+  );
+  const supabaseClient = window.mySupabase;
 
   document.getElementById('signup-btn')?.addEventListener('click', async () => {
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
     if (!email || !password) return alert("Enter an email and password first");
-
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabaseClient.auth.signUp({ email, password });
     if (error) return alert(error.message);
-
-    // Make a profile row so your username shows in chat
     if (data.user) {
-      await supabase.from('profiles').insert({
-        id: data.user.id,
-        username: email.split('@')[0]
-      });
+      await supabaseClient.from('profiles').insert({ id: data.user.id, username: email.split('@')[0] });
     }
     alert("Account created! Now click Log In.");
   });
@@ -165,10 +160,8 @@
     const email = document.getElementById('login-email').value;
     const password = document.getElementById('login-password').value;
     if (!email || !password) return alert("Enter an email and password first");
-
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) return alert(error.message);
-
     window.location.href = 'index.html';
   });
 </script>  </div>
