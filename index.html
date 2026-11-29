@@ -179,6 +179,12 @@
 
   if (!messageList) return;
 
+  function isWebsiteOwner() {
+    if (!currentProfile) return false;
+    const badges = currentProfile.badges || [];
+    return badges.includes('owner') || currentProfile.role === 'owner';
+  }
+
   function isStaff() {
     if (!currentProfile) return false;
     const badges = currentProfile.badges || [];
@@ -259,10 +265,11 @@
       rooms.forEach(room => {
         const opt = document.createElement('option');
         opt.value = room.id;
-        let lockIcon = '';
-        if (room.post_permission === 'staff_only') lockIcon = ' 🔒 Announcements';
-        if (room.post_permission === 'room_owner_only') lockIcon = ' 🔒 Read-Only';
-        opt.textContent = '#' + room.name + lockIcon + (room.description ? ' — ' + room.description : '');
+        let extra = '';
+        if (room.is_official) extra += ' ✅ Official';
+        if (room.post_permission === 'staff_only') extra += ' 🔒 Announcements';
+        if (room.post_permission === 'room_owner_only') extra += ' 🔒 Read-Only';
+        opt.textContent = '#' + room.name + extra + (room.description ? ' — ' + room.description : '');
         select.appendChild(opt);
       });
       select.value = currentRoomId;
@@ -300,12 +307,25 @@
         permBtn.onclick = changeRoomPermission;
         roomControlsEl.appendChild(permBtn);
       }
+      if (isWebsiteOwner()) {
+        const officialBtn = document.createElement('button');
+        officialBtn.textContent = currentRoom.is_official ? '❌ Remove Official Badge' : '✅ Mark as Official X-Chat Room';
+        officialBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #FFD700; cursor:pointer; font-weight:800;";
+        officialBtn.onclick = toggleOfficial;
+        roomControlsEl.appendChild(officialBtn);
+      }
     }
 
     applyRoomTheme();
     updateSendUI();
     const roomNameEl = document.getElementById('room-name');
-    if (roomNameEl) roomNameEl.textContent = '#' + currentRoom.name;
+    if (roomNameEl) {
+      if (currentRoom.is_official) {
+        roomNameEl.innerHTML = `#${currentRoom.name} <img src="rc_images/badges/official.png" title="Official X-Chat Room" style="width:26px; height:26px; object-fit:contain; vertical-align:middle; margin-left:6px;">`;
+      } else {
+        roomNameEl.textContent = '#' + currentRoom.name;
+      }
+    }
     loadMessages();
     listenForNewMessages();
   }
@@ -333,6 +353,16 @@
     if (roomNameEl) roomNameEl.style.color = currentRoom.theme_color || '#0E5AA8';
   }
 
+  async function toggleOfficial() {
+    if (!isWebsiteOwner()) { alert("Only the website owner can do this!"); return; }
+    const newVal = !currentRoom.is_official;
+    if (!confirm(newVal ? "Mark this room as an Official X-Chat room?" : "Remove Official badge from this room?")) return;
+    const { error } = await supabaseClient.from('rooms').update({ is_official: newVal }).eq('id', currentRoomId);
+    if (error) { alert("Could not update: " + error.message); return; }
+    alert(newVal ? "Room is now Official!" : "Official badge removed.");
+    loadRooms();
+  }
+
   async function switchRoom(roomId) {
     currentRoomId = roomId;
     if (currentChannel) { supabaseClient.removeChannel(currentChannel); currentChannel = null; }
@@ -347,7 +377,7 @@
     const permChoice = prompt("Who can post?\nType: everyone, staff_only (announcements), or room_owner_only", "everyone") || 'everyone';
     const allowed = ['everyone','staff_only','room_owner_only'];
     const finalPerm = allowed.includes(permChoice.trim()) ? permChoice.trim() : 'everyone';
-    const { data, error } = await supabaseClient.from('rooms').insert({ name: cleanName, description: description, owner_id: currentUser.id, theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '', post_permission: finalPerm }).select().single();
+    const { data, error } = await supabaseClient.from('rooms').insert({ name: cleanName, description: description, owner_id: currentUser.id, theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '', post_permission: finalPerm, is_official: false }).select().single();
     if (error) { alert("Could not create room: " + error.message); return; }
     currentRoomId = data.id;
     loadRooms();
