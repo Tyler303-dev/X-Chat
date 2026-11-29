@@ -222,11 +222,28 @@
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
 
+    // Timestamp - "Today 2:34 PM" or "Nov 29, 2:34 PM"
+    let timeText = 'Just now';
+    if (msg.created_at) {
+      const d = new Date(msg.created_at);
+      const today = new Date();
+      const isToday = d.toDateString() === today.toDateString();
+      const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      if (isToday) {
+        timeText = `Today ${time}`;
+      } else {
+        timeText = `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
+      }
+    }
+
     div.innerHTML = `
       <img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'">
       <div style="flex:1;">
-        <b style="color:#0E5AA8;">${name}</b><br>
-        <span style="color:#0A2A5E;">${msg.content}</span>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <b style="color:#0E5AA8;">${name}</b>
+          <span style="font-size:11px; color:#6b7a8f;">${timeText}</span>
+        </div>
+        <div style="color:#0A2A5E; margin-top:2px;">${msg.content}</div>
       </div>
     `;
     messageList.appendChild(div);
@@ -248,6 +265,7 @@
 
     addMessageToScreen({
       content: text,
+      created_at: new Date().toISOString(),
       profiles: { username: 'You', avatar_url: '' }
     });
     messageList.scrollTop = messageList.scrollHeight;
