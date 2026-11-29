@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="generator" content="RocketCake">
 	<title>Home</title>
-	<link rel="stylesheet" type="text/css" href="index_html.css?h=e9fc1212">
+	<link rel="stylesheet" type="text/css" href="index_html.css?h=1c39b3fd">
 </head>
 <body>
 <div class="textstyle1">
@@ -139,6 +139,7 @@
 </div></div></div>
 <div style="clear:both"></div></div></div></div>
 <div style="clear:both"></div></div></div><div id="container_612518cb"><div id="container_612518cb_padding" ><div class="textstyle2"><h2 id="room-name">[Room Name]</h2></div>
+<div style="clear:both"></div></div></div><div id="room-div"><div id="room-div_padding" ><div class="textstyle2"><h3 id="room-list">RoomList </h3><h3 id="room-controls"> Room Controls</h3></div>
 <div style="clear:both"></div></div></div><div id="container_3720dca3"><div id="container_3720dca3_padding" ><div class="textstyle2"><div id="message-list"><div id="message-list_padding" ></div></div></div>
 <div class="textstyle1"><div id="container_3ed1db06"><div id="container_3ed1db06_padding" ><div class="textstyle2"><input type="text" value="" title="Type your message here. [Max lenth = 150 Characters]" name="TextEdit1"  placeholder="    Start Chatting: 150 Characters per message" maxlength="150"  id="message-input" >
 </div>
@@ -164,12 +165,16 @@
   let currentUser = null;
   let currentProfile = null;
   let currentRoomId = null;
+  let currentRoom = null;
+  let currentChannel = null;
   let justSentContent = '';
   let justSentAt = 0;
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
+  const roomListEl = document.getElementById('room-list');
+  const roomControlsEl = document.getElementById('room-controls');
 
   async function checkUser() {
     const { data } = await supabaseClient.auth.getUser();
@@ -190,13 +195,127 @@
 
   async function loadRooms() {
     const { data: rooms } = await supabaseClient.from('rooms').select('*').order('created_at');
-    if (rooms && rooms.length > 0) {
-      currentRoomId = rooms[0].id;
-      const roomNameEl = document.getElementById('room-name');
-      if (roomNameEl) roomNameEl.textContent = rooms[0].name;
-      loadMessages();
-      listenForNewMessages();
+    if (!rooms || rooms.length === 0) return;
+
+    // Default to first room if none selected
+    if (!currentRoomId) currentRoomId = rooms[0].id;
+    currentRoom = rooms.find(r => r.id === currentRoomId) || rooms[0];
+    currentRoomId = currentRoom.id;
+
+    // --- Render room list ---
+    if (roomListEl) {
+      roomListEl.innerHTML = '';
+      roomListEl.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;";
+      rooms.forEach(room => {
+        const btn = document.createElement('button');
+        const isActive = room.id === currentRoomId;
+        btn.textContent = '#' + room.name;
+        btn.style.cssText = `padding:8px 14px; border-radius:999px; border:1px solid #0E5AA8; cursor:pointer; font-weight:700; background:${isActive ? '#0E5AA8' : 'white'}; color:${isActive ? 'white' : '#0E5AA8'};`;
+        btn.onclick = () => switchRoom(room.id);
+        roomListEl.appendChild(btn);
+      });
     }
+
+    // --- Render Create + Customize controls ---
+    if (roomControlsEl) {
+      const isOwner = currentRoom.owner_id === currentUser.id;
+      roomControlsEl.innerHTML = '';
+      roomControlsEl.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;";
+
+      const createBtn = document.createElement('button');
+      createBtn.textContent = '+ Create Room';
+      createBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:700;";
+      createBtn.onclick = createRoom;
+      roomControlsEl.appendChild(createBtn);
+
+      if (isOwner) {
+        const customizeBtn = document.createElement('button');
+        customizeBtn.textContent = '🎨 Customize This Room';
+        customizeBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:linear-gradient(135deg,#FFD700,#FF8C00); color:#000; border:none; cursor:pointer; font-weight:800;";
+        customizeBtn.onclick = showCustomizePanel;
+        roomControlsEl.appendChild(customizeBtn);
+      }
+    }
+
+    applyRoomTheme();
+    const roomNameEl = document.getElementById('room-name');
+    if (roomNameEl) roomNameEl.textContent = '#' + currentRoom.name;
+    loadMessages();
+    listenForNewMessages();
+  }
+
+  function applyRoomTheme() {
+    if (!currentRoom) return;
+    // Apply room owner's custom design to the chat area
+    if (messageList) {
+      messageList.style.background = currentRoom.background_url
+        ? `url(${currentRoom.background_url}) center / cover`
+        : (currentRoom.background_color || '#E8F4FF');
+    }
+    // Update room name color to theme color
+    const roomNameEl = document.getElementById('room-name');
+    if (roomNameEl) roomNameEl.style.color = currentRoom.theme_color || '#0E5AA8';
+  }
+
+  async function switchRoom(roomId) {
+    currentRoomId = roomId;
+    if (currentChannel) {
+      supabaseClient.removeChannel(currentChannel);
+      currentChannel = null;
+    }
+    loadRooms();
+  }
+
+  async function createRoom() {
+    const name = prompt("Room name? (no spaces, like Gaming or Music)");
+    if (!name) return;
+    const cleanName = name.trim().replace(/\s+/g, '-');
+    const description = prompt("Room description? (optional)") || '';
+    const { data, error } = await supabaseClient.from('rooms').insert({
+      name: cleanName,
+      description: description,
+      owner_id: currentUser.id,
+      theme_color: '#0E5AA8',
+      background_color: '#E8F4FF',
+      background_url: ''
+    }).select().single();
+    if (error) {
+      alert("Could not create room: " + error.message);
+      return;
+    }
+    currentRoomId = data.id;
+    loadRooms();
+  }
+
+  function showCustomizePanel() {
+    if (!currentRoom || currentRoom.owner_id !== currentUser.id) {
+      alert("Only the room owner can customize this room!");
+      return;
+    }
+    // Simple customize prompt flow - owner only
+    const themeColor = prompt("Theme color (hex, like #FF0000 for red, #0E5AA8 for blue):", currentRoom.theme_color || '#0E5AA8');
+    if (themeColor === null) return;
+    const bgColor = prompt("Chat background color (hex, like #FFF0F0):", currentRoom.background_color || '#E8F4FF');
+    if (bgColor === null) return;
+    const bgUrl = prompt("Background image link (paste image URL, or leave blank for solid color):", currentRoom.background_url || '');
+    if (bgUrl === null) return;
+
+    saveRoomTheme(themeColor, bgColor, bgUrl);
+  }
+
+  async function saveRoomTheme(themeColor, bgColor, bgUrl) {
+    const { error } = await supabaseClient.from('rooms').update({
+      theme_color: themeColor,
+      background_color: bgColor,
+      background_url: bgUrl
+    }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
+
+    if (error) {
+      alert("Could not save: " + error.message);
+      return;
+    }
+    alert("Room design saved!");
+    loadRooms();
   }
 
   async function loadMessages() {
@@ -231,7 +350,6 @@
     const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
 
-    // MULTIPLE BADGES - use badges list if it exists, otherwise fall back to old single role
     let userBadges = msg.profiles?.badges;
     if (!userBadges || userBadges.length === 0) {
       const oldRole = msg.profiles?.role || 'user';
@@ -282,7 +400,7 @@
   }
 
   function listenForNewMessages() {
-    supabaseClient.channel('chat-room')
+    currentChannel = supabaseClient.channel('chat-room-' + currentRoomId)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
         if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) {
           return;
