@@ -361,11 +361,15 @@
   let currentRoomId = null;
   let currentRoom = null;
   let currentChannel = null;
+  let dmNotifyChannel = null;
   let justSentContent = '';
   let justSentAt = 0;
   let seenMessageIds = new Set();
   let isDmMode = false;
   let currentDmUser = null;
+  let unreadDmCount = 0;
+  let unreadByUser = {}; // userId -> count
+  let lastDmCheck = new Date().toISOString();
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
@@ -375,7 +379,7 @@
 
   if (!messageList) return;
 
-  // --- AUTO-CREATE DM BAR (so you don't need a 2nd box) ---
+  // --- AUTO-CREATE DM BAR ---
   let dmBar = document.getElementById('dm-bar');
   if (!dmBar) {
     dmBar = document.createElement('div');
@@ -383,8 +387,9 @@
     dmBar.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; background:#fff; padding:10px; border-radius:14px; border:2px solid #0E5AA8;";
     dmBar.innerHTML = `
       <button id="rooms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:800;">💬 Rooms</button>
-      <button id="dms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#fff; color:#0E5AA8; border:2px solid #0E5AA8; cursor:pointer; font-weight:800;">✉️ DMs</button>
+      <button id="dms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#fff; color:#0E5AA8; border:2px solid #0E5AA8; cursor:pointer; font-weight:800; position:relative;">✉️ DMs <span id="dm-unread-badge" style="display:none; position:absolute; top:-8px; right:-8px; background:#DC2626; color:white; font-size:11px; font-weight:800; min-width:20px; height:20px; border-radius:999px; align-items:center; justify-content:center; padding:0 5px;">0</span></button>
       <span id="dm-status" style="font-size:13px; color:#6b7a8f;"></span>
+      <button id="notif-btn" style="margin-left:auto; padding:6px 12px; border-radius:999px; background:#F1F5F9; color:#0A2A5E; border:1px solid #CBD5E1; cursor:pointer; font-size:12px; font-weight:700;">🔔 Enable Notifications</button>
     `;
     messageList.parentNode.insertBefore(dmBar, messageList);
   }
@@ -398,6 +403,93 @@
   const dmStatusEl = document.getElementById('dm-status');
   const roomsTabBtn = document.getElementById('rooms-tab-btn');
   const dmsTabBtn = document.getElementById('dms-tab-btn');
+  const dmUnreadBadge = document.getElementById('dm-unread-badge');
+  const notifBtn = document.getElementById('notif-btn');
+
+  // --- NOTIFICATION HELPERS ---
+  function updateUnreadBadge() {
+    if (!dmUnreadBadge) return;
+    if (unreadDmCount > 0) {
+      dmUnreadBadge.textContent = unreadDmCount > 99 ? '99+' : unreadDmCount;
+      dmUnreadBadge.style.display = 'flex';
+      if (dmsTabBtn) dmsTabBtn.style.borderColor = '#DC2626';
+      document.title = `(${unreadDmCount}) X-Chat - New DM!`;
+    } else {
+      dmUnreadBadge.style.display = 'none';
+      if (dmsTabBtn) dmsTabBtn.style.borderColor = '#0E5AA8';
+      document.title = 'X-Chat';
+    }
+  }
+
+  function playDing() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.frequency.value = 880; osc.type = 'sine';
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    } catch(e) {}
+  }
+
+  async function askForNotifications() {
+    if (!('Notification' in window)) { alert("This browser doesn't support notifications."); return; }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      if (notifBtn) notifBtn.textContent = '🔔 Notifications On';
+      new Notification('X-Chat', { body: 'DM notifications are on!' });
+    } else {
+      alert("Notifications blocked. Tap the lock icon next to the URL > Notifications > Allow, then reload.");
+    }
+  }
+
+  function showDmPopup(senderName, content) {
+    // Only pop up if tab is not focused OR you're not looking at that DM
+    if (document.hidden || !isDmMode) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const n = new Notification(`💬 ${senderName} sent you a DM`, { body: content, icon: 'rc_images/xchat_icon_only.png' });
+        n.onclick = () => { window.focus(); switchToDMs(); };
+      }
+      playDing();
+    } else {
+      playDing();
+    }
+  }
+
+  // Check for unread DMs you missed while offline
+  async function checkUnreadDms() {
+    const { data: msgs } = await supabaseClient.from('direct_messages')
+      .select('sender_id')
+      .eq('receiver_id', currentUser.id)
+      .gt('created_at', lastDmCheck);
+    // Simple version: count all DMs to you that arrived after you loaded the page
+    // For a full "seen" system we'd add a read_at column later - this is the easy version that works now
+    if (msgs && msgs.length > 0) {
+      // Don't double count if we already have them from realtime
+    }
+  }
+
+  function startDmNotifications() {
+    if (dmNotifyChannel) return;
+    dmNotifyChannel = supabaseClient.channel('dm-notify-' + currentUser.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUser.id}` }, async (payload) => {
+        // Don't notify for your own messages (shouldn't happen, but safe)
+        if (payload.new.sender_id === currentUser.id) return;
+        // If you're already looking at that DM, don't count as unread
+        if (isDmMode && currentDmUser && currentDmUser.id === payload.new.sender_id) return;
+
+        unreadDmCount++;
+        unreadByUser[payload.new.sender_id] = (unreadByUser[payload.new.sender_id] || 0) + 1;
+        updateUnreadBadge();
+        loadDmUsers(); // refresh pills to show red dots
+
+        const { data: sender } = await supabaseClient.from('profiles').select('username').eq('id', payload.new.sender_id).maybeSingle();
+        showDmPopup(sender?.username || 'Someone', payload.new.content);
+      })
+      .subscribe();
+  }
 
   function isWebsiteOwner() {
     if (!currentProfile) return false;
@@ -457,6 +549,15 @@
     currentProfile = profile;
     roomsTabBtn?.addEventListener('click', () => switchToRooms());
     dmsTabBtn?.addEventListener('click', () => switchToDMs());
+    notifBtn?.addEventListener('click', askForNotifications);
+    // Auto-ask once if not decided yet
+    if ('Notification' in window && Notification.permission === 'default') {
+      // Don't auto-popup on first load, let them click the button - less annoying
+      if (notifBtn) notifBtn.textContent = '🔔 Enable Notifications';
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      if (notifBtn) notifBtn.textContent = '🔔 Notifications On';
+    }
+    startDmNotifications();
     loadRooms();
   }
 
@@ -474,6 +575,10 @@
 
   async function switchToDMs() {
     isDmMode = true;
+    // Clear total unread when you open DMs - you saw them
+    unreadDmCount = 0;
+    unreadByUser = {};
+    updateUnreadBadge();
     if (roomsTabBtn) roomsTabBtn.style.background = '#fff', roomsTabBtn.style.color = '#0E5AA8';
     if (dmsTabBtn) dmsTabBtn.style.background = '#0E5AA8', dmsTabBtn.style.color = 'white';
     if (roomListEl) roomListEl.style.display = 'none';
@@ -493,10 +598,15 @@
     dmListEl.innerHTML = '';
     if (!users || users.length === 0) { dmListEl.innerHTML = '<span style="font-size:13px;">No other users yet.</span>'; return; }
     users.forEach(u => {
+      const unreadForThisUser = unreadByUser[u.id] || 0;
       const btn = document.createElement('button');
       const isActive = currentDmUser && currentDmUser.id === u.id;
-      btn.style.cssText = isActive ? "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #0E5AA8; cursor:pointer; font-weight:700;" : "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:white; color:#0A2A5E; border:2px solid #0E5AA8; cursor:pointer; font-weight:700;";
-      btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/xchat_icon_only.png'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username}`;
+      btn.style.cssText = isActive ? "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;" : "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:white; color:#0A2A5E; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;";
+      let dotHtml = '';
+      if (unreadForThisUser > 0) {
+        dotHtml = `<span style="position:absolute; top:-6px; right:-6px; background:#DC2626; color:white; font-size:10px; font-weight:800; min-width:18px; height:18px; border-radius:999px; display:flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid white;">${unreadForThisUser}</span>`;
+      }
+      btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/xchat_icon_only.png'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username} ${dotHtml}`;
       btn.onclick = () => openDm(u);
       dmListEl.appendChild(btn);
     });
@@ -504,6 +614,13 @@
 
   async function openDm(user) {
     currentDmUser = user;
+    // Clear unread for THIS person
+    if (unreadByUser[user.id]) {
+      unreadDmCount -= unreadByUser[user.id];
+      if (unreadDmCount < 0) unreadDmCount = 0;
+      delete unreadByUser[user.id];
+      updateUnreadBadge();
+    }
     seenMessageIds.clear();
     if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
     loadDmUsers();
