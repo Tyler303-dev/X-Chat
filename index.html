@@ -176,6 +176,48 @@
   const roomListEl = document.getElementById('room-list');
   const roomControlsEl = document.getElementById('room-controls');
 
+  function isStaff() {
+    if (!currentProfile) return false;
+    const badges = currentProfile.badges || [];
+    if (badges.includes('owner') || badges.includes('admin') || badges.includes('mod')) return true;
+    if (currentProfile.role === 'owner' || currentProfile.role === 'admin' || currentProfile.role === 'mod') return true;
+    return false;
+  }
+
+  function canSendInRoom() {
+    if (!currentRoom) return true;
+    const perm = currentRoom.post_permission || 'everyone';
+    if (perm === 'everyone') return true;
+    if (perm === 'room_owner_only') return currentRoom.owner_id === currentUser.id;
+    if (perm === 'staff_only') {
+      if (currentRoom.owner_id === currentUser.id) return true;
+      return isStaff();
+    }
+    return true;
+  }
+
+  function updateSendUI() {
+    const canSend = canSendInRoom();
+    if (messageInput) {
+      messageInput.disabled = !canSend;
+      if (!canSend) {
+        const perm = currentRoom?.post_permission || 'everyone';
+        messageInput.placeholder = perm === 'room_owner_only'
+          ? '🔒 Only the room owner can send here'
+          : '🔒 This room is read-only - only staff can post';
+        messageInput.style.opacity = '0.6';
+      } else {
+        messageInput.placeholder = 'Type a message...';
+        messageInput.style.opacity = '1';
+      }
+    }
+    if (sendBtn) {
+      sendBtn.disabled = !canSend;
+      sendBtn.style.opacity = canSend ? '1' : '0.5';
+      sendBtn.style.cursor = canSend ? 'pointer' : 'not-allowed';
+    }
+  }
+
   async function checkUser() {
     const { data } = await supabaseClient.auth.getUser();
     currentUser = data.user;
@@ -201,19 +243,40 @@
     currentRoom = rooms.find(r => r.id === currentRoomId) || rooms[0];
     currentRoomId = currentRoom.id;
 
+    // --- ROOM DROPDOWN MENU ---
     if (roomListEl) {
       roomListEl.innerHTML = '';
-      roomListEl.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;";
+      roomListEl.style.cssText = "display:flex; gap:8px; align-items:center; margin-bottom:10px;";
+
+      const label = document.createElement('span');
+      label.textContent = 'Room:';
+      label.style.cssText = "font-weight:800; color:#0E5AA8; font-size:14px;";
+      roomListEl.appendChild(label);
+
+      const select = document.createElement('select');
+      select.style.cssText = "padding:9px 12px; border-radius:12px; border:2px solid #0E5AA8; background:white; color:#0A2A5E; font-weight:700; font-size:14px; cursor:pointer; min-width:180px; outline:none; box-shadow:0 2px 8px rgba(0,0,0,0.1);";
+
       rooms.forEach(room => {
-        const btn = document.createElement('button');
-        const isActive = room.id === currentRoomId;
-        btn.textContent = '#' + room.name;
-        btn.style.cssText = `padding:8px 14px; border-radius:999px; border:1px solid #0E5AA8; cursor:pointer; font-weight:700; background:${isActive ? '#0E5AA8' : 'white'}; color:${isActive ? 'white' : '#0E5AA8'};`;
-        btn.onclick = () => switchRoom(room.id);
-        roomListEl.appendChild(btn);
+        const opt = document.createElement('option');
+        opt.value = room.id;
+        let lockIcon = '';
+        if (room.post_permission === 'staff_only') lockIcon = ' 🔒 Announcements';
+        if (room.post_permission === 'room_owner_only') lockIcon = ' 🔒 Read-Only';
+        opt.textContent = '#' + room.name + lockIcon + (room.description ? ' — ' + room.description : '');
+        select.appendChild(opt);
       });
+
+      select.value = currentRoomId;
+      select.onchange = (e) => switchRoom(e.target.value);
+      roomListEl.appendChild(select);
+
+      const count = document.createElement('span');
+      count.textContent = `${rooms.length} rooms`;
+      count.style.cssText = "font-size:12px; color:#6b7a8f;";
+      roomListEl.appendChild(count);
     }
 
+    // --- Create / Customize / Reset / Permissions ---
     if (roomControlsEl) {
       const isOwner = currentRoom.owner_id === currentUser.id;
       roomControlsEl.innerHTML = '';
@@ -237,10 +300,17 @@
         resetBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#fff; color:#0E5AA8; border:1px solid #0E5AA8; cursor:pointer; font-weight:700;";
         resetBtn.onclick = resetRoomTheme;
         roomControlsEl.appendChild(resetBtn);
+
+        const permBtn = document.createElement('button');
+        permBtn.textContent = '🔒 Change Who Can Post';
+        permBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#1E293B; color:white; border:none; cursor:pointer; font-weight:700;";
+        permBtn.onclick = changeRoomPermission;
+        roomControlsEl.appendChild(permBtn);
       }
     }
 
     applyRoomTheme();
+    updateSendUI();
     const roomNameEl = document.getElementById('room-name');
     if (roomNameEl) roomNameEl.textContent = '#' + currentRoom.name;
     loadMessages();
@@ -249,11 +319,8 @@
 
   function applyRoomTheme() {
     if (!currentRoom) return;
-    console.log("Applying theme:", currentRoom);
-
     const bgUrl = (currentRoom.background_url || '').trim();
     const bgColor = currentRoom.background_color || '#E8F4FF';
-
     if (messageList) {
       if (bgUrl) {
         messageList.style.backgroundImage = `url("${bgUrl}")`;
@@ -268,11 +335,7 @@
       }
       messageList.style.padding = '15px';
     }
-
-    document.body.style.background = bgUrl
-      ? `url("${bgUrl}") center / cover fixed`
-      : bgColor;
-
+    document.body.style.background = bgUrl ? `url("${bgUrl}") center / cover fixed` : bgColor;
     const roomNameEl = document.getElementById('room-name');
     if (roomNameEl) roomNameEl.style.color = currentRoom.theme_color || '#0E5AA8';
   }
@@ -291,197 +354,21 @@
     if (!name) return;
     const cleanName = name.trim().replace(/\s+/g, '-');
     const description = prompt("Room description? (optional)") || '';
+    const permChoice = prompt("Who can post in this room?\nType: everyone, staff_only (announcements), or room_owner_only\nLeave blank for everyone", "everyone") || 'everyone';
+    const allowed = ['everyone','staff_only','room_owner_only'];
+    const finalPerm = allowed.includes(permChoice.trim()) ? permChoice.trim() : 'everyone';
+
     const { data, error } = await supabaseClient.from('rooms').insert({
       name: cleanName,
       description: description,
       owner_id: currentUser.id,
       theme_color: '#0E5AA8',
       background_color: '#E8F4FF',
-      background_url: ''
+      background_url: '',
+      post_permission: finalPerm
     }).select().single();
     if (error) {
       alert("Could not create room: " + error.message);
-      return;
-    }
-    currentRoomId = data.id;
-    loadRooms();
-  }
-
-  function showCustomizePanel() {
-    if (!currentRoom || currentRoom.owner_id !== currentUser.id) {
-      alert("Only the room owner can customize this room!");
-      return;
-    }
-    const themeColor = prompt("Theme color (hex, like #FF0000 for red, #0E5AA8 for blue):", currentRoom.theme_color || '#0E5AA8');
-    if (themeColor === null) return;
-    const bgColor = prompt("Chat background color (hex, like #FFF0F0):", currentRoom.background_color || '#E8F4FF');
-    if (bgColor === null) return;
-    const bgUrl = prompt("Background image link (paste image URL, or leave blank for solid color):", currentRoom.background_url || '');
-    if (bgUrl === null) return;
-
-    saveRoomTheme(themeColor, bgColor, bgUrl);
-  }
-
-  async function saveRoomTheme(themeColor, bgColor, bgUrl) {
-    const { error } = await supabaseClient.from('rooms').update({
-      theme_color: themeColor,
-      background_color: bgColor,
-      background_url: bgUrl
-    }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
-
-    if (error) {
-      alert("Could not save: " + error.message);
-      return;
-    }
-    alert("Room design saved!");
-    loadRooms();
-  }
-
-  async function resetRoomTheme() {
-    if (!currentRoom || currentRoom.owner_id !== currentUser.id) {
-      alert("Only the room owner can reset this room!");
-      return;
-    }
-    const confirmReset = confirm("Reset this room back to the default X-Chat theme?");
-    if (!confirmReset) return;
-
-    const { error } = await supabaseClient.from('rooms').update({
-      theme_color: '#0E5AA8',
-      background_color: '#E8F4FF',
-      background_url: ''
-    }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
-
-    if (error) {
-      alert("Could not reset: " + error.message);
-      return;
-    }
-    alert("Theme reset to default!");
-    loadRooms();
-  }
-
-  async function loadMessages() {
-    const { data: messages, error } = await supabaseClient
-      .from('messages')
-      .select('*')
-      .eq('room_id', currentRoomId)
-      .order('created_at', { ascending: true })
-      .limit(50);
-
-    if (error) {
-      console.log("Load error:", error.message);
-      return;
-    }
-
-    messageList.innerHTML = '';
-    for (const msg of messages || []) {
-      const { data: profile } = await supabaseClient
-        .from('profiles')
-        .select('username, avatar_url, role, badges')
-        .eq('id', msg.user_id)
-        .maybeSingle();
-      addMessageToScreen({ ...msg, profiles: profile });
-    }
-    messageList.scrollTop = messageList.scrollHeight;
-  }
-
-  function addMessageToScreen(msg) {
-    const div = document.createElement('div');
-    div.style.cssText = "display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
-
-    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
-    const name = msg.profiles?.username || 'User';
-
-    let userBadges = msg.profiles?.badges;
-    if (!userBadges || userBadges.length === 0) {
-      const oldRole = msg.profiles?.role || 'user';
-      userBadges = oldRole === 'user' ? [] : [oldRole];
-    }
-
-    const badgeMap = {
-      owner: { file: 'owner.png', title: 'Owner' },
-      admin: { file: 'admin.png', title: 'Admin' },
-      mod: { file: 'mod.png', title: 'Moderator' },
-      verified: { file: 'verified.png', title: 'Verified' },
-      vip: { file: 'vip.png', title: 'VIP' },
-      test: { file: 'test.png', title: 'Test Account' }
-    };
-
-    let badgeHtml = '';
-    for (const b of userBadges) {
-      const info = badgeMap[b];
-      if (info) {
-        badgeHtml += `<img src="rc_images/badges/${info.file}" title="${info.title}" style="width:20px; height:20px; object-fit:contain; vertical-align:middle; margin-left:2px;">`;
-      }
-    }
-
-    let timeText = 'Just now';
-    if (msg.created_at) {
-      const d = new Date(msg.created_at);
-      const today = new Date();
-      const isToday = d.toDateString() === today.toDateString();
-      const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      if (isToday) {
-        timeText = `Today ${time}`;
-      } else {
-        timeText = `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
-      }
-    }
-
-    div.innerHTML = `
-      <img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'">
-      <div style="flex:1;">
-        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-          <b style="color:#0E5AA8;">${name}</b>${badgeHtml}
-          <span style="font-size:11px; color:#6b7a8f;">${timeText}</span>
-        </div>
-        <div style="color:#0A2A5E; margin-top:2px;">${msg.content}</div>
-      </div>
-    `;
-    messageList.appendChild(div);
-  }
-
-  function listenForNewMessages() {
-    currentChannel = supabaseClient.channel('chat-room-' + currentRoomId)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
-        if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) {
-          return;
-        }
-        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', payload.new.user_id).maybeSingle();
-        addMessageToScreen({ ...payload.new, profiles: data });
-        messageList.scrollTop = messageList.scrollHeight;
-      })
-      .subscribe();
-  }
-
-  async function sendMessage() {
-    const text = messageInput.value.trim();
-    if (!text || !currentUser) return;
-
-    justSentContent = text;
-    justSentAt = Date.now();
-
-    addMessageToScreen({
-      content: text,
-      created_at: new Date().toISOString(),
-      profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] }
-    });
-    messageList.scrollTop = messageList.scrollHeight;
-    messageInput.value = '';
-
-    const { error } = await supabaseClient.from('messages').insert({
-      room_id: currentRoomId,
-      user_id: currentUser.id,
-      content: text
-    });
-    if (error) alert("Send error: " + error.message);
-  }
-
-  sendBtn?.addEventListener('click', sendMessage);
-  messageInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') sendMessage();
-  });
-
-  checkUser();
-</script>  </div>
+       </div>
 </body>
 </html>
