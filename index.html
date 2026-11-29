@@ -262,13 +262,12 @@
 </div></div></div>
 <div style="clear:both"></div></div></div></div>
 <div style="clear:both"></div></div></div><div id="container_612518cb"><div id="container_612518cb_padding" ><div class="textstyle2"><h2 id="room-name">[Room Name]</h2></div>
-<div style="clear:both"></div></div></div><div id="room-div"><div id="room-div_padding" ><div class="textstyle2"><h3 id="room-list">RoomList </h3><h3 id="room-controls"> Room Controls</h3></div>
-<div style="clear:both"></div></div></div><div id="dm-bar" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
-  <button id="rooms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:800;">💬 Rooms</button>
-  <button id="dms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#fff; color:#0E5AA8; border:2px solid #0E5AA8; cursor:pointer; font-weight:800;">✉️ DMs</button>
-  <span id="dm-status" style="font-size:13px; color:#6b7a8f;"></span>
-</div>
-<div id="dm-list" style="display:none; gap:8px; flex-wrap:wrap; margin-bottom:10px;"></div><div id="container_3720dca3"><div id="container_3720dca3_padding" ><div class="textstyle2"><div id="message-list"><div id="message-list_padding" ></div></div></div>
+<div style="clear:both"></div></div></div>  </div>
+<div class="textstyle2">
+<div id="room-div"><div id="room-div_padding" ><div class="textstyle2"><h3 id="room-list">RoomList </h3><h3 id="room-controls"> Room Controls</h3></div>
+<div style="clear:both"></div></div></div>  </div>
+<div class="textstyle1">
+<div id="container_3720dca3"><div id="container_3720dca3_padding" ><div class="textstyle2"><div id="message-list"><div id="message-list_padding" ></div></div></div>
 <div class="textstyle1"><div id="container_3ed1db06"><div id="container_3ed1db06_padding" ><div class="textstyle2"><input type="text" value="" title="Type your message here. [Max lenth = 150 Characters]" name="TextEdit1"  placeholder="    Start Chatting: 150 Characters per message" maxlength="150"  id="message-input" >
 </div>
 <div style="clear:both"></div></div></div><div id="container_144d08a2"><div id="container_144d08a2_padding" ><div class="textstyle2">  <div id="send-btn">
@@ -299,22 +298,40 @@
   let justSentContent = '';
   let justSentAt = 0;
   let seenMessageIds = new Set();
-
-  // DM state
   let isDmMode = false;
-  let currentDmUser = null; // profile object of person you're DMing
+  let currentDmUser = null;
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
   const roomListEl = document.getElementById('room-list');
   const roomControlsEl = document.getElementById('room-controls');
-  const dmListEl = document.getElementById('dm-list');
+
+  if (!messageList) return;
+
+  // --- AUTO-CREATE DM BAR (so you don't need a 2nd box) ---
+  let dmBar = document.getElementById('dm-bar');
+  if (!dmBar) {
+    dmBar = document.createElement('div');
+    dmBar.id = 'dm-bar';
+    dmBar.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; background:#fff; padding:10px; border-radius:14px; border:2px solid #0E5AA8;";
+    dmBar.innerHTML = `
+      <button id="rooms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:800;">💬 Rooms</button>
+      <button id="dms-tab-btn" style="padding:8px 16px; border-radius:999px; background:#fff; color:#0E5AA8; border:2px solid #0E5AA8; cursor:pointer; font-weight:800;">✉️ DMs</button>
+      <span id="dm-status" style="font-size:13px; color:#6b7a8f;"></span>
+    `;
+    messageList.parentNode.insertBefore(dmBar, messageList);
+  }
+  let dmListEl = document.getElementById('dm-list');
+  if (!dmListEl) {
+    dmListEl = document.createElement('div');
+    dmListEl.id = 'dm-list';
+    dmListEl.style.cssText = "display:none; gap:8px; flex-wrap:wrap; margin-bottom:10px; background:#fff; padding:10px; border-radius:14px;";
+    messageList.parentNode.insertBefore(dmListEl, messageList);
+  }
   const dmStatusEl = document.getElementById('dm-status');
   const roomsTabBtn = document.getElementById('rooms-tab-btn');
   const dmsTabBtn = document.getElementById('dms-tab-btn');
-
-  if (!messageList) return;
 
   function isWebsiteOwner() {
     if (!currentProfile) return false;
@@ -372,7 +389,6 @@
     if (!currentUser) { alert("You need to log in first!"); window.location.href = 'login.html'; return; }
     const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', currentUser.id).maybeSingle();
     currentProfile = profile;
-    // Tab buttons
     roomsTabBtn?.addEventListener('click', () => switchToRooms());
     dmsTabBtn?.addEventListener('click', () => switchToDMs());
     loadRooms();
