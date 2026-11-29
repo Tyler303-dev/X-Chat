@@ -162,6 +162,7 @@
   const supabaseClient = window.mySupabase;
 
   let currentUser = null;
+  let currentProfile = null;
   let currentRoomId = null;
   let justSentContent = '';
   let justSentAt = 0;
@@ -178,6 +179,13 @@
       window.location.href = 'login.html';
       return;
     }
+    // Load YOUR real profile once so instant messages show your real name + pfp + badge
+    const { data: profile } = await supabaseClient
+      .from('profiles')
+      .select('username, avatar_url, role')
+      .eq('id', currentUser.id)
+      .maybeSingle();
+    currentProfile = profile;
     loadRooms();
   }
 
@@ -287,10 +295,11 @@
     justSentContent = text;
     justSentAt = Date.now();
 
+    // Use YOUR real profile instead of "You"
     addMessageToScreen({
       content: text,
       created_at: new Date().toISOString(),
-      profiles: { username: 'You', avatar_url: '', role: 'owner' }
+      profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user' }
     });
     messageList.scrollTop = messageList.scrollHeight;
     messageInput.value = '';
