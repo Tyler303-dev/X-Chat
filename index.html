@@ -5,7 +5,7 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="generator" content="RocketCake">
 	<title>Home</title>
-	<link rel="stylesheet" type="text/css" href="index_html.css?h=f29222e0">
+	<link rel="stylesheet" type="text/css" href="index_html.css?h=14e21ebf">
 </head>
 <body>
 <div class="textstyle1">
@@ -606,7 +606,7 @@
       if (unreadForThisUser > 0) {
         dotHtml = `<span style="position:absolute; top:-6px; right:-6px; background:#DC2626; color:white; font-size:10px; font-weight:800; min-width:18px; height:18px; border-radius:999px; display:flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid white;">${unreadForThisUser}</span>`;
       }
-      btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/xchat_icon_only.png'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username} ${dotHtml}`;
+      btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/Teko.gif'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username} ${dotHtml}`;
       btn.onclick = () => openDm(u);
       dmListEl.appendChild(btn);
     });
@@ -771,7 +771,7 @@
     if (msg.id) { if (seenMessageIds.has(msg.id)) return; seenMessageIds.add(msg.id); }
     const div = document.createElement('div');
     div.style.cssText = "display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
-    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
+    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/Teko.gif';
     const name = msg.profiles?.username || 'User';
     let userBadges = msg.profiles?.badges;
     if (!userBadges || userBadges.length === 0) { const oldRole = msg.profiles?.role || 'user'; userBadges = oldRole === 'user' ? [] : [oldRole]; }
