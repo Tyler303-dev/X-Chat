@@ -331,7 +331,37 @@
 <div style="clear:both"></div></div></div>  </div>
 <div class="textstyle2">
 <div id="room-div"><div id="room-div_padding" ><div class="textstyle2"><h3 id="room-list">RoomList </h3><h3 id="room-controls"> Room Controls</h3></div>
-<div style="clear:both"></div></div></div>  </div>
+<div style="clear:both"></div></div></div><div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; background:#fff; padding:10px; border-radius:14px;">
+  <button id="music-toggle-btn" style="padding:8px 14px; border-radius:999px; background:#7C3AED; color:white; border:none; cursor:pointer; font-weight:800;">🎵 I'm Listening to Music: OFF</button>
+  <input id="music-song-input" type="text" placeholder="What song? (optional) - ex: Blinding Lights" style="flex:1; padding:9px 12px; border-radius:999px; border:2px solid #7C3AED; outline:none; font-size:13px;">
+  <span id="music-status" style="font-size:12px; color:#6b7a8f;"></span>
+</div>
+
+<style>
+  /* LISTENING BUBBLE - color change + pulse */
+  .listening-bubble {
+    background: linear-gradient(135deg, #7C3AED, #EC4899, #F59E0B) !important;
+    border: 2px solid #FFD700 !important;
+    color: white !important;
+    animation: musicPulse 1.2s ease-in-out infinite !important;
+    box-shadow: 0 0 20px rgba(236, 72, 153, 0.6) !important;
+  }
+  .listening-bubble b { color: #FFD700 !important; }
+  .listening-bubble div { color: white !important; }
+  .listening-bubble span { color: rgba(255,255,255,0.85) !important; }
+
+  @keyframes musicPulse {
+    0% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); }
+    50% { transform: scale(1.02); box-shadow: 0 0 28px rgba(236,72,153,0.9), 0 0 40px rgba(124,58,237,0.5); }
+    100% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); }
+  }
+
+  .listening-avatar {
+    border-color: #EC4899 !important;
+    box-shadow: 0 0 12px #EC4899 !important;
+    animation: musicPulse 1.2s ease-in-out infinite !important;
+  }
+</style>  </div>
 <div class="textstyle1">
 <div id="container_3720dca3"><div id="container_3720dca3_padding" ><div class="textstyle2"><div id="message-list"><div id="message-list_padding" ></div></div></div>
 <div class="textstyle1"><div id="container_3ed1db06"><div id="container_3ed1db06_padding" ><div class="textstyle2"><input type="text" value="" title="Type your message here. [Max lenth = 150 Characters]" name="TextEdit1"  placeholder="    Start Chatting: 150 Characters per message" maxlength="150"  id="message-input" >
@@ -348,6 +378,25 @@
 <div style="clear:both"></div></div></div>  </div>
 <div class="textstyle2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .listening-bubble {
+    background: linear-gradient(135deg, #7C3AED, #EC4899, #F59E0B) !important;
+    border: 2px solid #FFD700 !important;
+    color: white !important;
+    animation: musicPulse 1.2s ease-in-out infinite !important;
+    box-shadow: 0 0 20px rgba(236, 72, 153, 0.6) !important;
+  }
+  .listening-bubble b { color: #FFD700 !important; }
+  .listening-bubble div { color: white !important; }
+  .listening-bubble span { color: rgba(255,255,255,0.85) !important; }
+  @keyframes musicPulse {
+    0% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); }
+    50% { transform: scale(1.02); box-shadow: 0 0 28px rgba(236,72,153,0.9), 0 0 40px rgba(124,58,237,0.5); }
+    100% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); }
+  }
+  .audio-level-bar { height:6px; background:#E2E8F0; border-radius:999px; overflow:hidden; width:100px; }
+  .audio-level-fill { height:100%; width:0%; background:linear-gradient(90deg,#7C3AED,#EC4899); transition:width 0.1s; }
+</style>
 <script>
   window.addEventListener('DOMContentLoaded', () => {
   window.mySupabase = window.mySupabase || window.supabase.createClient(
@@ -368,16 +417,40 @@
   let isDmMode = false;
   let currentDmUser = null;
   let unreadDmCount = 0;
-  let unreadByUser = {}; // userId -> count
-  let lastDmCheck = new Date().toISOString();
+  let unreadByUser = {};
+  let myIsListening = false;
+
+  // === AUTO AUDIO DETECTION STATE ===
+  let audioStream = null;
+  let audioContext = null;
+  let analyser = null;
+  let audioCheckInterval = null;
+  let autoDetectOn = false;
+  let lastLoudTime = 0;
+  let lastDbUpdate = 0;
 
   const messageList = document.getElementById('message-list');
   const messageInput = document.getElementById('message-input');
   const sendBtn = document.getElementById('send-btn');
   const roomListEl = document.getElementById('room-list');
   const roomControlsEl = document.getElementById('room-controls');
-
   if (!messageList) return;
+
+  // --- AUTO-CREATE MUSIC / AUDIO BAR ---
+  let musicBar = document.getElementById('music-bar');
+  if (!musicBar) {
+    musicBar = document.createElement('div');
+    musicBar.id = 'music-bar';
+    musicBar.style.cssText = "display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; background:#fff; padding:10px; border-radius:14px; border:2px solid #7C3AED;";
+    musicBar.innerHTML = `
+      <button id="auto-audio-btn" style="padding:8px 14px; border-radius:999px; background:#7C3AED; color:white; border:none; cursor:pointer; font-weight:800;">🎧 Enable Auto-Detect</button>
+      <button id="music-toggle-btn" style="padding:8px 14px; border-radius:999px; background:#fff; color:#7C3AED; border:2px solid #7C3AED; cursor:pointer; font-weight:800;">🎵 Manual: OFF</button>
+      <input id="music-song-input" type="text" placeholder="Song name (optional - shows under bubble)" style="flex:1; min-width:160px; padding:9px 12px; border-radius:999px; border:2px solid #7C3AED; outline:none; font-size:13px;">
+      <div class="audio-level-bar"><div id="audio-level-fill" class="audio-level-fill"></div></div>
+      <span id="music-status" style="font-size:12px; color:#6b7a8f; font-weight:600;">Auto-detect is off</span>
+    `;
+    messageList.parentNode.insertBefore(musicBar, messageList);
+  }
 
   // --- AUTO-CREATE DM BAR ---
   let dmBar = document.getElementById('dm-bar');
@@ -405,410 +478,222 @@
   const dmsTabBtn = document.getElementById('dms-tab-btn');
   const dmUnreadBadge = document.getElementById('dm-unread-badge');
   const notifBtn = document.getElementById('notif-btn');
+  const autoAudioBtn = document.getElementById('auto-audio-btn');
+  const musicToggleBtn = document.getElementById('music-toggle-btn');
+  const musicSongInput = document.getElementById('music-song-input');
+  const musicStatusEl = document.getElementById('music-status');
+  const audioLevelFill = document.getElementById('audio-level-fill');
 
-  // --- NOTIFICATION HELPERS ---
-  function updateUnreadBadge() {
-    if (!dmUnreadBadge) return;
-    if (unreadDmCount > 0) {
-      dmUnreadBadge.textContent = unreadDmCount > 99 ? '99+' : unreadDmCount;
-      dmUnreadBadge.style.display = 'flex';
-      if (dmsTabBtn) dmsTabBtn.style.borderColor = '#DC2626';
-      document.title = `(${unreadDmCount}) X-Chat - New DM!`;
-    } else {
-      dmUnreadBadge.style.display = 'none';
-      if (dmsTabBtn) dmsTabBtn.style.borderColor = '#0E5AA8';
-      document.title = 'X-Chat';
+  // === AUTO DETECT: ASK FOR PERMISSION + LISTEN TO DEVICE AUDIO ===
+  async function setListeningInDb(isListening, song) {
+    if (!currentUser) return;
+    myIsListening = isListening;
+    if (currentProfile) { currentProfile.is_listening = isListening; currentProfile.current_song = song || ''; }
+    const { error } = await supabaseClient.from('profiles').update({ is_listening: isListening, current_song: song || '' }).eq('id', currentUser.id);
+    if (error) console.log("Listening update error:", error.message);
+    if (!isDmMode) loadMessages();
+    else if (currentDmUser) loadDmMessages();
+  }
+
+  async function startAutoDetect() {
+    // This triggers the browser permission prompt
+    try {
+      // 1. Try SYSTEM / TAB AUDIO first - this is the real "device audio"
+      // User must pick a tab/window and tick "Share tab audio"
+      try {
+        audioStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        if (musicStatusEl) musicStatusEl.textContent = '✅ Sharing tab audio - listening... Play music in that tab!';
+      } catch (e) {
+        // 2. Fallback: Microphone - hears music playing out loud from speakers
+        if (musicStatusEl) musicStatusEl.textContent = 'Tab audio cancelled - trying microphone... Allow mic access';
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        if (musicStatusEl) musicStatusEl.textContent = '🎤 Using mic - play music out loud to trigger bubble';
+      }
+
+      // Stop the video track - we only need audio
+      audioStream.getVideoTracks().forEach(t => t.stop());
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(audioStream);
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+
+      autoDetectOn = true;
+      if (autoAudioBtn) { autoAudioBtn.textContent = '🛑 Stop Auto-Detect'; autoAudioBtn.style.background = '#DC2626'; }
+      lastLoudTime = 0;
+
+      // If user stops sharing from browser bar, turn off cleanly
+      audioStream.getAudioTracks()[0]?.addEventListener('ended', () => stopAutoDetect());
+
+      // Check volume every 200ms
+      audioCheckInterval = setInterval(async () => {
+        if (!analyser) return;
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteFrequencyData(data);
+        let sum = 0; for (let i=0;i<data.length;i++) sum += data[i];
+        const avg = sum / data.length; // 0 = silent, 100+ = loud music
+        if (audioLevelFill) audioLevelFill.style.width = Math.min(100, avg) + '%';
+
+        const isLoud = avg > 12; // Threshold - tweak if too sensitive
+        const now = Date.now();
+
+        if (isLoud) lastLoudTime = now;
+
+        // Turn ON if loud for a moment
+        if (isLoud && !myIsListening) {
+          const song = musicSongInput?.value.trim() || 'Playing audio from device';
+          await setListeningInDb(true, song);
+          if (musicStatusEl) musicStatusEl.textContent = `🎵 Detected! Bubble is pulsing - ${song}`;
+          if (musicToggleBtn) { musicToggleBtn.textContent = '🎵 Auto: ON'; musicToggleBtn.style.background = '#EC4899'; musicToggleBtn.style.color = 'white'; }
+        }
+        // Turn OFF if quiet for 5 seconds
+        if (!isLoud && myIsListening && now - lastLoudTime > 5000) {
+          await setListeningInDb(false, '');
+          if (musicStatusEl) musicStatusEl.textContent = '🔇 Quiet - bubble back to normal. Still listening...';
+          if (musicToggleBtn) { musicToggleBtn.textContent = '🎵 Auto: Waiting for music...'; musicToggleBtn.style.background = '#fff'; musicToggleBtn.style.color = '#7C3AED'; }
+        }
+        // Keep song name updated if user types while listening
+        if (myIsListening && now - lastDbUpdate > 3000) {
+          const typed = musicSongInput?.value.trim();
+          if (typed && typed !== currentProfile?.current_song) {
+            lastDbUpdate = now;
+            await supabaseClient.from('profiles').update({ current_song: typed }).eq('id', currentUser.id);
+            if (currentProfile) currentProfile.current_song = typed;
+          }
+        }
+      }, 200);
+
+    } catch (err) {
+      alert("Permission denied. To use auto-detect:\n\n1. Click Enable Auto-Detect again\n2. Pick a tab and turn ON 'Share tab audio'\nOR allow Microphone access\n\nYou can still use Manual mode.");
+      if (musicStatusEl) musicStatusEl.textContent = 'Permission denied - try again or use Manual';
+      stopAutoDetect();
     }
   }
 
-  function playDing() {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.frequency.value = 880; osc.type = 'sine';
-      gain.gain.setValueAtTime(0.15, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
-      osc.start(); osc.stop(ctx.currentTime + 0.4);
-    } catch(e) {}
+  function stopAutoDetect() {
+    autoDetectOn = false;
+    if (audioCheckInterval) { clearInterval(audioCheckInterval); audioCheckInterval = null; }
+    if (audioStream) { audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
+    if (audioContext) { try { audioContext.close(); } catch(e){} audioContext = null; }
+    analyser = null;
+    if (audioLevelFill) audioLevelFill.style.width = '0%';
+    if (autoAudioBtn) { autoAudioBtn.textContent = '🎧 Enable Auto-Detect'; autoAudioBtn.style.background = '#7C3AED'; }
+    if (myIsListening) setListeningInDb(false, '');
+    if (musicStatusEl) musicStatusEl.textContent = 'Auto-detect is off';
+    if (musicToggleBtn) { musicToggleBtn.textContent = '🎵 Manual: OFF'; musicToggleBtn.style.background = '#fff'; musicToggleBtn.style.color = '#7C3AED'; }
   }
 
+  autoAudioBtn?.addEventListener('click', () => {
+    if (autoDetectOn) stopAutoDetect();
+    else startAutoDetect();
+  });
+
+  // === MANUAL TOGGLE (still works) ===
+  musicToggleBtn?.addEventListener('click', async () => {
+    if (autoDetectOn) { alert("Auto-Detect is on - turn it off first to use manual mode."); return; }
+    myIsListening = !myIsListening;
+    const song = musicSongInput?.value.trim() || '';
+    await setListeningInDb(myIsListening, myIsListening ? song : '');
+    if (myIsListening) {
+      musicToggleBtn.textContent = '🎵 Manual: ON - Tap to Stop';
+      musicToggleBtn.style.background = '#EC4899'; musicToggleBtn.style.color = 'white';
+      if (musicStatusEl) musicStatusEl.textContent = song ? `Now playing: ${song}` : 'Your bubble is now pulsing!';
+    } else {
+      musicToggleBtn.textContent = '🎵 Manual: OFF';
+      musicToggleBtn.style.background = '#fff'; musicToggleBtn.style.color = '#7C3AED';
+      if (musicStatusEl) musicStatusEl.textContent = '';
+    }
+  });
+
+  // --- NOTIFICATIONS ---
+  function updateUnreadBadge() {
+    if (!dmUnreadBadge) return;
+    if (unreadDmCount > 0) { dmUnreadBadge.textContent = unreadDmCount > 99 ? '99+' : unreadDmCount; dmUnreadBadge.style.display = 'flex'; if (dmsTabBtn) dmsTabBtn.style.borderColor = '#DC2626'; document.title = `(${unreadDmCount}) X-Chat - New DM!`; }
+    else { dmUnreadBadge.style.display = 'none'; if (dmsTabBtn) dmsTabBtn.style.borderColor = '#0E5AA8'; document.title = 'X-Chat'; }
+  }
+  function playDing() {
+    try { const ctx = new (window.AudioContext || window.webkitAudioContext)(); const osc = ctx.createOscillator(); const gain = ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.frequency.value = 880; osc.type = 'sine'; gain.gain.setValueAtTime(0.15, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4); osc.start(); osc.stop(ctx.currentTime + 0.4); } catch(e) {}
+  }
   async function askForNotifications() {
     if (!('Notification' in window)) { alert("This browser doesn't support notifications."); return; }
     const perm = await Notification.requestPermission();
-    if (perm === 'granted') {
-      if (notifBtn) notifBtn.textContent = '🔔 Notifications On';
-      new Notification('X-Chat', { body: 'DM notifications are on!' });
-    } else {
-      alert("Notifications blocked. Tap the lock icon next to the URL > Notifications > Allow, then reload.");
-    }
+    if (perm === 'granted') { if (notifBtn) notifBtn.textContent = '🔔 Notifications On'; new Notification('X-Chat', { body: 'DM notifications are on!' }); }
+    else alert("Notifications blocked. Tap the lock icon next to the URL > Notifications > Allow, then reload.");
   }
-
   function showDmPopup(senderName, content) {
-    // Only pop up if tab is not focused OR you're not looking at that DM
     if (document.hidden || !isDmMode) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const n = new Notification(`💬 ${senderName} sent you a DM`, { body: content, icon: 'rc_images/xchat_icon_only.png' });
-        n.onclick = () => { window.focus(); switchToDMs(); };
-      }
+      if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(`💬 ${senderName} sent you a DM`, { body: content, icon: 'rc_images/xchat_icon_only.png' }); n.onclick = () => { window.focus(); switchToDMs(); }; }
       playDing();
-    } else {
-      playDing();
-    }
+    } else playDing();
   }
-
-  // Check for unread DMs you missed while offline
-  async function checkUnreadDms() {
-    const { data: msgs } = await supabaseClient.from('direct_messages')
-      .select('sender_id')
-      .eq('receiver_id', currentUser.id)
-      .gt('created_at', lastDmCheck);
-    // Simple version: count all DMs to you that arrived after you loaded the page
-    // For a full "seen" system we'd add a read_at column later - this is the easy version that works now
-    if (msgs && msgs.length > 0) {
-      // Don't double count if we already have them from realtime
-    }
-  }
-
   function startDmNotifications() {
     if (dmNotifyChannel) return;
     dmNotifyChannel = supabaseClient.channel('dm-notify-' + currentUser.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `receiver_id=eq.${currentUser.id}` }, async (payload) => {
-        // Don't notify for your own messages (shouldn't happen, but safe)
         if (payload.new.sender_id === currentUser.id) return;
-        // If you're already looking at that DM, don't count as unread
         if (isDmMode && currentDmUser && currentDmUser.id === payload.new.sender_id) return;
-
-        unreadDmCount++;
-        unreadByUser[payload.new.sender_id] = (unreadByUser[payload.new.sender_id] || 0) + 1;
-        updateUnreadBadge();
-        loadDmUsers(); // refresh pills to show red dots
-
+        unreadDmCount++; unreadByUser[payload.new.sender_id] = (unreadByUser[payload.new.sender_id] || 0) + 1; updateUnreadBadge(); loadDmUsers();
         const { data: sender } = await supabaseClient.from('profiles').select('username').eq('id', payload.new.sender_id).maybeSingle();
         showDmPopup(sender?.username || 'Someone', payload.new.content);
-      })
-      .subscribe();
+      }).subscribe();
   }
-
-  function isWebsiteOwner() {
-    if (!currentProfile) return false;
-    const badges = currentProfile.badges || [];
-    return badges.includes('owner') || currentProfile.role === 'owner';
-  }
-  function isStaff() {
-    if (!currentProfile) return false;
-    const badges = currentProfile.badges || [];
-    if (badges.includes('owner') || badges.includes('admin') || badges.includes('mod')) return true;
-    if (currentProfile.role === 'owner' || currentProfile.role === 'admin' || currentProfile.role === 'mod') return true;
-    return false;
-  }
-  function canSendInRoom() {
-    if (isDmMode) return !!currentDmUser;
-    if (!currentRoom) return true;
-    const perm = currentRoom.post_permission || 'everyone';
-    if (perm === 'everyone') return true;
-    if (perm === 'room_owner_only') return currentRoom.owner_id === currentUser.id;
-    if (perm === 'staff_only') {
-      if (currentRoom.owner_id === currentUser.id) return true;
-      return isStaff();
-    }
-    return true;
-  }
+  function isWebsiteOwner() { if (!currentProfile) return false; const badges = currentProfile.badges || []; return badges.includes('owner') || currentProfile.role === 'owner'; }
+  function isStaff() { if (!currentProfile) return false; const badges = currentProfile.badges || []; if (badges.includes('owner') || badges.includes('admin') || badges.includes('mod')) return true; if (currentProfile.role === 'owner' || currentProfile.role === 'admin' || currentProfile.role === 'mod') return true; return false; }
+  function canSendInRoom() { if (isDmMode) return !!currentDmUser; if (!currentRoom) return true; const perm = currentRoom.post_permission || 'everyone'; if (perm === 'everyone') return true; if (perm === 'room_owner_only') return currentRoom.owner_id === currentUser.id; if (perm === 'staff_only') { if (currentRoom.owner_id === currentUser.id) return true; return isStaff(); } return true; }
   function updateSendUI() {
     const canSend = canSendInRoom();
-    if (messageInput) {
-      messageInput.disabled = !canSend;
-      if (isDmMode && !currentDmUser) {
-        messageInput.placeholder = '👆 Pick someone above to start a DM';
-        messageInput.style.opacity = '0.6';
-      } else if (isDmMode) {
-        messageInput.placeholder = `Message ${currentDmUser.username}...`;
-        messageInput.style.opacity = '1';
-      } else if (!canSend) {
-        const perm = currentRoom?.post_permission || 'everyone';
-        messageInput.placeholder = perm === 'room_owner_only' ? '🔒 Only the room owner can send here' : '🔒 This room is read-only - only staff can post';
-        messageInput.style.opacity = '0.6';
-      } else {
-        messageInput.placeholder = 'Type a message...';
-        messageInput.style.opacity = '1';
-      }
-    }
-    if (sendBtn) {
-      sendBtn.disabled = !canSend;
-      sendBtn.style.opacity = canSend ? '1' : '0.5';
-      sendBtn.style.cursor = canSend ? 'pointer' : 'not-allowed';
-    }
+    if (messageInput) { messageInput.disabled = !canSend; if (isDmMode && !currentDmUser) { messageInput.placeholder = '👆 Pick someone above to start a DM'; messageInput.style.opacity = '0.6'; } else if (isDmMode) { messageInput.placeholder = `Message ${currentDmUser.username}...`; messageInput.style.opacity = '1'; } else if (!canSend) { const perm = currentRoom?.post_permission || 'everyone'; messageInput.placeholder = perm === 'room_owner_only' ? '🔒 Only the room owner can send here' : '🔒 This room is read-only - only staff can post'; messageInput.style.opacity = '0.6'; } else { messageInput.placeholder = 'Type a message...'; messageInput.style.opacity = '1'; } }
+    if (sendBtn) { sendBtn.disabled = !canSend; sendBtn.style.opacity = canSend ? '1' : '0.5'; sendBtn.style.cursor = canSend ? 'pointer' : 'not-allowed'; }
   }
-
   async function checkUser() {
-    const { data } = await supabaseClient.auth.getUser();
-    currentUser = data.user;
+    const { data } = await supabaseClient.auth.getUser(); currentUser = data.user;
     if (!currentUser) { alert("You need to log in first!"); window.location.href = 'login.html'; return; }
-    const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', currentUser.id).maybeSingle();
-    currentProfile = profile;
-    roomsTabBtn?.addEventListener('click', () => switchToRooms());
-    dmsTabBtn?.addEventListener('click', () => switchToDMs());
-    notifBtn?.addEventListener('click', askForNotifications);
-    // Auto-ask once if not decided yet
-    if ('Notification' in window && Notification.permission === 'default') {
-      // Don't auto-popup on first load, let them click the button - less annoying
-      if (notifBtn) notifBtn.textContent = '🔔 Enable Notifications';
-    } else if ('Notification' in window && Notification.permission === 'granted') {
-      if (notifBtn) notifBtn.textContent = '🔔 Notifications On';
-    }
-    startDmNotifications();
-    loadRooms();
+    const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges, is_listening, current_song').eq('id', currentUser.id).maybeSingle();
+    currentProfile = profile; myIsListening = !!profile?.is_listening;
+    if (myIsListening) { if (musicToggleBtn) { musicToggleBtn.textContent = '🎵 Manual: ON'; musicToggleBtn.style.background = '#EC4899'; musicToggleBtn.style.color = 'white'; } if (musicSongInput && profile?.current_song && profile.current_song !== 'Playing audio from device') musicSongInput.value = profile.current_song; }
+    roomsTabBtn?.addEventListener('click', () => switchToRooms()); dmsTabBtn?.addEventListener('click', () => switchToDMs()); notifBtn?.addEventListener('click', askForNotifications);
+    if ('Notification' in window && Notification.permission === 'granted') { if (notifBtn) notifBtn.textContent = '🔔 Notifications On'; }
+    startDmNotifications(); loadRooms();
   }
-
-  function switchToRooms() {
-    isDmMode = false;
-    currentDmUser = null;
-    if (roomsTabBtn) roomsTabBtn.style.background = '#0E5AA8', roomsTabBtn.style.color = 'white';
-    if (dmsTabBtn) dmsTabBtn.style.background = '#fff', dmsTabBtn.style.color = '#0E5AA8';
-    if (dmListEl) dmListEl.style.display = 'none';
-    if (roomListEl) roomListEl.style.display = 'flex';
-    if (roomControlsEl) roomControlsEl.style.display = 'flex';
-    if (dmStatusEl) dmStatusEl.textContent = '';
-    loadRooms();
-  }
-
-  async function switchToDMs() {
-    isDmMode = true;
-    // Clear total unread when you open DMs - you saw them
-    unreadDmCount = 0;
-    unreadByUser = {};
-    updateUnreadBadge();
-    if (roomsTabBtn) roomsTabBtn.style.background = '#fff', roomsTabBtn.style.color = '#0E5AA8';
-    if (dmsTabBtn) dmsTabBtn.style.background = '#0E5AA8', dmsTabBtn.style.color = 'white';
-    if (roomListEl) roomListEl.style.display = 'none';
-    if (roomControlsEl) roomControlsEl.style.display = 'none';
-    if (dmListEl) dmListEl.style.display = 'flex';
-    if (dmStatusEl) dmStatusEl.textContent = 'Pick someone to DM:';
-    const roomNameEl = document.getElementById('room-name');
-    if (roomNameEl) roomNameEl.textContent = currentDmUser ? `DM with ${currentDmUser.username}` : 'Direct Messages';
-    loadDmUsers();
-    if (currentDmUser) loadDmMessages();
-    else { messageList.innerHTML = '<div style="padding:20px; text-align:center; color:#6b7a8f;">👆 Pick someone above to start a DM</div>'; updateSendUI(); }
-  }
-
-  async function loadDmUsers() {
-    if (!dmListEl) return;
-    const { data: users } = await supabaseClient.from('profiles').select('id, username, avatar_url, role, badges').neq('id', currentUser.id).order('username').limit(50);
-    dmListEl.innerHTML = '';
-    if (!users || users.length === 0) { dmListEl.innerHTML = '<span style="font-size:13px;">No other users yet.</span>'; return; }
-    users.forEach(u => {
-      const unreadForThisUser = unreadByUser[u.id] || 0;
-      const btn = document.createElement('button');
-      const isActive = currentDmUser && currentDmUser.id === u.id;
-      btn.style.cssText = isActive ? "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;" : "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:white; color:#0A2A5E; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;";
-      let dotHtml = '';
-      if (unreadForThisUser > 0) {
-        dotHtml = `<span style="position:absolute; top:-6px; right:-6px; background:#DC2626; color:white; font-size:10px; font-weight:800; min-width:18px; height:18px; border-radius:999px; display:flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid white;">${unreadForThisUser}</span>`;
-      }
-      btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/Teko.gif'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username} ${dotHtml}`;
-      btn.onclick = () => openDm(u);
-      dmListEl.appendChild(btn);
-    });
-  }
-
-  async function openDm(user) {
-    currentDmUser = user;
-    // Clear unread for THIS person
-    if (unreadByUser[user.id]) {
-      unreadDmCount -= unreadByUser[user.id];
-      if (unreadDmCount < 0) unreadDmCount = 0;
-      delete unreadByUser[user.id];
-      updateUnreadBadge();
-    }
-    seenMessageIds.clear();
-    if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
-    loadDmUsers();
-    const roomNameEl = document.getElementById('room-name');
-    if (roomNameEl) roomNameEl.textContent = `DM with ${user.username}`;
-    if (dmStatusEl) dmStatusEl.textContent = `Chatting with ${user.username} — private, only you two can see this`;
-    loadDmMessages();
-    listenForDmMessages();
-    updateSendUI();
-  }
-
-  async function loadDmMessages() {
-    if (!currentDmUser) return;
-    const { data: msgs } = await supabaseClient.from('direct_messages').select('*').or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${currentDmUser.id}),and(sender_id.eq.${currentDmUser.id},receiver_id.eq.${currentUser.id})`).order('created_at', { ascending: true }).limit(100);
-    messageList.innerHTML = '';
-    seenMessageIds.clear();
-    for (const m of msgs || []) {
-      const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', m.sender_id).maybeSingle();
-      addMessageToScreen({ ...m, user_id: m.sender_id, profiles: profile });
-    }
-    messageList.scrollTop = messageList.scrollHeight;
-  }
-
-  async function listenForDmMessages() {
-    if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
-    currentChannel = supabaseClient.channel('dm-' + currentUser.id + '-' + currentDmUser.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, async (payload) => {
-        const isMine = (payload.new.sender_id === currentUser.id && payload.new.receiver_id === currentDmUser.id);
-        const isTheirs = (payload.new.sender_id === currentDmUser.id && payload.new.receiver_id === currentUser.id);
-        if (!isMine && !isTheirs) return;
-        if (payload.new.sender_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) return;
-        if (seenMessageIds.has(payload.new.id)) return;
-        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', payload.new.sender_id).maybeSingle();
-        addMessageToScreen({ ...payload.new, user_id: payload.new.sender_id, profiles: data });
-        messageList.scrollTop = messageList.scrollHeight;
-      })
-      .subscribe();
-  }
-
-  async function loadRooms() {
-    const { data: rooms, error } = await supabaseClient.from('rooms').select('*').order('created_at');
-    if (error) { if (messageList) messageList.innerHTML = '<div style="padding:20px;background:#fee;color:#900;">Rooms error: ' + error.message + '</div>'; return; }
-    if (!rooms || rooms.length === 0) { if (messageList) messageList.innerHTML = '<div style="padding:20px;">No rooms found. Click + Create Room.</div>'; return; }
-    if (!currentRoomId) currentRoomId = rooms[0].id;
-    currentRoom = rooms.find(r => r.id === currentRoomId) || rooms[0];
-    currentRoomId = currentRoom.id;
-    if (roomListEl) {
-      roomListEl.innerHTML = '';
-      roomListEl.style.cssText = "display:flex; gap:8px; align-items:center; margin-bottom:10px;";
-      const label = document.createElement('span'); label.textContent = 'Room:'; label.style.cssText = "font-weight:800; color:#0E5AA8; font-size:14px;"; roomListEl.appendChild(label);
-      const select = document.createElement('select');
-      select.style.cssText = "padding:9px 12px; border-radius:12px; border:2px solid #0E5AA8; background:white; color:#0A2A5E; font-weight:700; font-size:14px; cursor:pointer; min-width:180px; outline:none;";
-      rooms.forEach(room => {
-        const opt = document.createElement('option'); opt.value = room.id;
-        let extra = ''; if (room.is_official) extra += ' ✅ Official'; if (room.post_permission === 'staff_only') extra += ' 🔒 Announcements'; if (room.post_permission === 'room_owner_only') extra += ' 🔒 Read-Only';
-        opt.textContent = '#' + room.name + extra + (room.description ? ' — ' + room.description : ''); select.appendChild(opt);
-      });
-      select.value = currentRoomId; select.onchange = (e) => switchRoom(e.target.value); roomListEl.appendChild(select);
-      const count = document.createElement('span'); count.textContent = `${rooms.length} rooms`; count.style.cssText = "font-size:12px; color:#6b7a8f;"; roomListEl.appendChild(count);
-    }
-    if (roomControlsEl) {
-      const isOwner = currentRoom.owner_id === currentUser.id;
-      roomControlsEl.innerHTML = ''; roomControlsEl.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;";
-      const createBtn = document.createElement('button'); createBtn.textContent = '+ Create Room'; createBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:700;"; createBtn.onclick = createRoom; roomControlsEl.appendChild(createBtn);
-      if (isOwner) {
-        const customizeBtn = document.createElement('button'); customizeBtn.textContent = '🎨 Customize This Room'; customizeBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:linear-gradient(135deg,#FFD700,#FF8C00); color:#000; border:none; cursor:pointer; font-weight:800;"; customizeBtn.onclick = showCustomizePanel; roomControlsEl.appendChild(customizeBtn);
-        const resetBtn = document.createElement('button'); resetBtn.textContent = '↺ Reset Theme'; resetBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#fff; color:#0E5AA8; border:1px solid #0E5AA8; cursor:pointer; font-weight:700;"; resetBtn.onclick = resetRoomTheme; roomControlsEl.appendChild(resetBtn);
-        const permBtn = document.createElement('button'); permBtn.textContent = '🔒 Change Who Can Post'; permBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#1E293B; color:white; border:none; cursor:pointer; font-weight:700;"; permBtn.onclick = changeRoomPermission; roomControlsEl.appendChild(permBtn);
-      }
-      if (isWebsiteOwner()) {
-        const officialBtn = document.createElement('button'); officialBtn.textContent = currentRoom.is_official ? '❌ Remove Official Badge' : '✅ Mark as Official X-Chat Room'; officialBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #FFD700; cursor:pointer; font-weight:800;"; officialBtn.onclick = toggleOfficial; roomControlsEl.appendChild(officialBtn);
-      }
-    }
-    applyRoomTheme(); updateSendUI();
-    const roomNameEl = document.getElementById('room-name');
-    if (roomNameEl) {
-      if (currentRoom.is_official) roomNameEl.innerHTML = `#${currentRoom.name} <img src="rc_images/badges/official_room.png" title="Official X-Chat Room" style="width:26px; height:26px; object-fit:contain; vertical-align:middle; margin-left:6px;">`;
-      else roomNameEl.textContent = '#' + currentRoom.name;
-    }
-    loadMessages(); listenForNewMessages();
-  }
-
-  function applyRoomTheme() {
-    if (isDmMode || !currentRoom) return;
-    const bgUrl = (currentRoom.background_url || '').trim(); const bgColor = currentRoom.background_color || '#E8F4FF';
-    if (messageList) {
-      if (bgUrl) { messageList.style.backgroundImage = `url("${bgUrl}")`; messageList.style.backgroundSize = 'cover'; messageList.style.backgroundPosition = 'center'; messageList.style.backgroundRepeat = 'no-repeat'; messageList.style.backgroundAttachment = 'fixed'; messageList.style.backgroundColor = bgColor; }
-      else { messageList.style.backgroundImage = 'none'; messageList.style.backgroundColor = bgColor; }
-      messageList.style.padding = '15px';
-    }
-    document.body.style.background = bgUrl ? `url("${bgUrl}") center / cover fixed` : bgColor;
-    const roomNameEl = document.getElementById('room-name'); if (roomNameEl) roomNameEl.style.color = currentRoom.theme_color || '#0E5AA8';
-  }
-  async function toggleOfficial() {
-    if (!isWebsiteOwner()) { alert("Only the website owner can do this!"); return; }
-    const newVal = !currentRoom.is_official;
-    if (!confirm(newVal ? "Mark this room as an Official X-Chat room?" : "Remove Official badge from this room?")) return;
-    const { error } = await supabaseClient.from('rooms').update({ is_official: newVal }).eq('id', currentRoomId);
-    if (error) { alert("Could not update: " + error.message); return; }
-    alert(newVal ? "Room is now Official!" : "Official badge removed."); loadRooms();
-  }
+  function switchToRooms() { isDmMode = false; currentDmUser = null; if (roomsTabBtn) roomsTabBtn.style.background = '#0E5AA8', roomsTabBtn.style.color = 'white'; if (dmsTabBtn) dmsTabBtn.style.background = '#fff', dmsTabBtn.style.color = '#0E5AA8'; if (dmListEl) dmListEl.style.display = 'none'; if (roomListEl) roomListEl.style.display = 'flex'; if (roomControlsEl) roomControlsEl.style.display = 'flex'; if (dmStatusEl) dmStatusEl.textContent = ''; loadRooms(); }
+  async function switchToDMs() { isDmMode = true; unreadDmCount = 0; unreadByUser = {}; updateUnreadBadge(); if (roomsTabBtn) roomsTabBtn.style.background = '#fff', roomsTabBtn.style.color = '#0E5AA8'; if (dmsTabBtn) dmsTabBtn.style.background = '#0E5AA8', dmsTabBtn.style.color = 'white'; if (roomListEl) roomListEl.style.display = 'none'; if (roomControlsEl) roomControlsEl.style.display = 'none'; if (dmListEl) dmListEl.style.display = 'flex'; if (dmStatusEl) dmStatusEl.textContent = 'Pick someone to DM:'; const roomNameEl = document.getElementById('room-name'); if (roomNameEl) roomNameEl.textContent = currentDmUser ? `DM with ${currentDmUser.username}` : 'Direct Messages'; loadDmUsers(); if (currentDmUser) loadDmMessages(); else { messageList.innerHTML = '<div style="padding:20px; text-align:center; color:#6b7a8f;">👆 Pick someone above to start a DM</div>'; updateSendUI(); } }
+  async function loadDmUsers() { if (!dmListEl) return; const { data: users } = await supabaseClient.from('profiles').select('id, username, avatar_url, role, badges, is_listening, current_song').neq('id', currentUser.id).order('username').limit(50); dmListEl.innerHTML = ''; if (!users || users.length === 0) { dmListEl.innerHTML = '<span style="font-size:13px;">No other users yet.</span>'; return; } users.forEach(u => { const unreadForThisUser = unreadByUser[u.id] || 0; const btn = document.createElement('button'); const isActive = currentDmUser && currentDmUser.id === u.id; btn.style.cssText = isActive ? "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;" : "display:flex; gap:6px; align-items:center; padding:6px 12px 6px 6px; border-radius:999px; background:white; color:#0A2A5E; border:2px solid #0E5AA8; cursor:pointer; font-weight:700; position:relative;"; let dotHtml = ''; if (unreadForThisUser > 0) dotHtml = `<span style="position:absolute; top:-6px; right:-6px; background:#DC2626; color:white; font-size:10px; font-weight:800; min-width:18px; height:18px; border-radius:999px; display:flex; align-items:center; justify-content:center; padding:0 4px; border:2px solid white;">${unreadForThisUser}</span>`; let musicIcon = u.is_listening ? ' 🎵' : ''; btn.innerHTML = `<img src="${u.avatar_url || 'rc_images/xchat_icon_only.png'}" style="width:28px; height:28px; border-radius:50%; object-fit:cover;" onerror="this.src='rc_images/xchat_icon_only.png'"> ${u.username}${musicIcon} ${dotHtml}`; btn.onclick = () => openDm(u); dmListEl.appendChild(btn); }); }
+  async function openDm(user) { currentDmUser = user; if (unreadByUser[user.id]) { unreadDmCount -= unreadByUser[user.id]; if (unreadDmCount < 0) unreadDmCount = 0; delete unreadByUser[user.id]; updateUnreadBadge(); } seenMessageIds.clear(); if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; } loadDmUsers(); const roomNameEl = document.getElementById('room-name'); if (roomNameEl) roomNameEl.textContent = `DM with ${user.username}`; if (dmStatusEl) dmStatusEl.textContent = `Chatting with ${user.username} — private, only you two can see this`; loadDmMessages(); listenForDmMessages(); updateSendUI(); }
+  async function loadDmMessages() { if (!currentDmUser) return; const { data: msgs } = await supabaseClient.from('direct_messages').select('*').or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${currentDmUser.id}),and(sender_id.eq.${currentDmUser.id},receiver_id.eq.${currentUser.id})`).order('created_at', { ascending: true }).limit(100); messageList.innerHTML = ''; seenMessageIds.clear(); for (const m of msgs || []) { const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges, is_listening, current_song').eq('id', m.sender_id).maybeSingle(); addMessageToScreen({ ...m, user_id: m.sender_id, profiles: profile }); } messageList.scrollTop = messageList.scrollHeight; }
+  async function listenForDmMessages() { if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; } currentChannel = supabaseClient.channel('dm-' + currentUser.id + '-' + currentDmUser.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, async (payload) => { const isMine = (payload.new.sender_id === currentUser.id && payload.new.receiver_id === currentDmUser.id); const isTheirs = (payload.new.sender_id === currentDmUser.id && payload.new.receiver_id === currentUser.id); if (!isMine && !isTheirs) return; if (payload.new.sender_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) return; if (seenMessageIds.has(payload.new.id)) return; const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges, is_listening, current_song').eq('id', payload.new.sender_id).maybeSingle(); addMessageToScreen({ ...payload.new, user_id: payload.new.sender_id, profiles: data }); messageList.scrollTop = messageList.scrollHeight; }).subscribe(); }
+  async function loadRooms() { const { data: rooms, error } = await supabaseClient.from('rooms').select('*').order('created_at'); if (error) { if (messageList) messageList.innerHTML = '<div style="padding:20px;background:#fee;color:#900;">Rooms error: ' + error.message + '</div>'; return; } if (!rooms || rooms.length === 0) { if (messageList) messageList.innerHTML = '<div style="padding:20px;">No rooms found. Click + Create Room.</div>'; return; } if (!currentRoomId) currentRoomId = rooms[0].id; currentRoom = rooms.find(r => r.id === currentRoomId) || rooms[0]; currentRoomId = currentRoom.id; if (roomListEl) { roomListEl.innerHTML = ''; roomListEl.style.cssText = "display:flex; gap:8px; align-items:center; margin-bottom:10px;"; const label = document.createElement('span'); label.textContent = 'Room:'; label.style.cssText = "font-weight:800; color:#0E5AA8; font-size:14px;"; roomListEl.appendChild(label); const select = document.createElement('select'); select.style.cssText = "padding:9px 12px; border-radius:12px; border:2px solid #0E5AA8; background:white; color:#0A2A5E; font-weight:700; font-size:14px; cursor:pointer; min-width:180px; outline:none;"; rooms.forEach(room => { const opt = document.createElement('option'); opt.value = room.id; let extra = ''; if (room.is_official) extra += ' ✅ Official'; if (room.post_permission === 'staff_only') extra += ' 🔒 Announcements'; if (room.post_permission === 'room_owner_only') extra += ' 🔒 Read-Only'; opt.textContent = '#' + room.name + extra + (room.description ? ' — ' + room.description : ''); select.appendChild(opt); }); select.value = currentRoomId; select.onchange = (e) => switchRoom(e.target.value); roomListEl.appendChild(select); const count = document.createElement('span'); count.textContent = `${rooms.length} rooms`; count.style.cssText = "font-size:12px; color:#6b7a8f;"; roomListEl.appendChild(count); } if (roomControlsEl) { const isOwner = currentRoom.owner_id === currentUser.id; roomControlsEl.innerHTML = ''; roomControlsEl.style.cssText = "display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center;"; const createBtn = document.createElement('button'); createBtn.textContent = '+ Create Room'; createBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:none; cursor:pointer; font-weight:700;"; createBtn.onclick = createRoom; roomControlsEl.appendChild(createBtn); if (isOwner) { const customizeBtn = document.createElement('button'); customizeBtn.textContent = '🎨 Customize This Room'; customizeBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:linear-gradient(135deg,#FFD700,#FF8C00); color:#000; border:none; cursor:pointer; font-weight:800;"; customizeBtn.onclick = showCustomizePanel; roomControlsEl.appendChild(customizeBtn); const resetBtn = document.createElement('button'); resetBtn.textContent = '↺ Reset Theme'; resetBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#fff; color:#0E5AA8; border:1px solid #0E5AA8; cursor:pointer; font-weight:700;"; resetBtn.onclick = resetRoomTheme; roomControlsEl.appendChild(resetBtn); const permBtn = document.createElement('button'); permBtn.textContent = '🔒 Change Who Can Post'; permBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#1E293B; color:white; border:none; cursor:pointer; font-weight:700;"; permBtn.onclick = changeRoomPermission; roomControlsEl.appendChild(permBtn); } if (isWebsiteOwner()) { const officialBtn = document.createElement('button'); officialBtn.textContent = currentRoom.is_official ? '❌ Remove Official Badge' : '✅ Mark as Official X-Chat Room'; officialBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:#0E5AA8; color:white; border:2px solid #FFD700; cursor:pointer; font-weight:800;"; officialBtn.onclick = toggleOfficial; roomControlsEl.appendChild(officialBtn); } } applyRoomTheme(); updateSendUI(); const roomNameEl = document.getElementById('room-name'); if (roomNameEl) { if (currentRoom.is_official) roomNameEl.innerHTML = `#${currentRoom.name} <img src="rc_images/badges/official_room.png" title="Official X-Chat Room" style="width:26px; height:26px; object-fit:contain; vertical-align:middle; margin-left:6px;">`; else roomNameEl.textContent = '#' + currentRoom.name; } loadMessages(); listenForNewMessages(); }
+  function applyRoomTheme() { if (isDmMode || !currentRoom) return; const bgUrl = (currentRoom.background_url || '').trim(); const bgColor = currentRoom.background_color || '#E8F4FF'; if (messageList) { if (bgUrl) { messageList.style.backgroundImage = `url("${bgUrl}")`; messageList.style.backgroundSize = 'cover'; messageList.style.backgroundPosition = 'center'; messageList.style.backgroundRepeat = 'no-repeat'; messageList.style.backgroundAttachment = 'fixed'; messageList.style.backgroundColor = bgColor; } else { messageList.style.backgroundImage = 'none'; messageList.style.backgroundColor = bgColor; } messageList.style.padding = '15px'; } document.body.style.background = bgUrl ? `url("${bgUrl}") center / cover fixed` : bgColor; const roomNameEl = document.getElementById('room-name'); if (roomNameEl) roomNameEl.style.color = currentRoom.theme_color || '#0E5AA8'; }
+  async function toggleOfficial() { if (!isWebsiteOwner()) { alert("Only the website owner can do this!"); return; } const newVal = !currentRoom.is_official; if (!confirm(newVal ? "Mark this room as an Official X-Chat room?" : "Remove Official badge from this room?")) return; const { error } = await supabaseClient.from('rooms').update({ is_official: newVal }).eq('id', currentRoomId); if (error) { alert("Could not update: " + error.message); return; } alert(newVal ? "Room is now Official!" : "Official badge removed."); loadRooms(); }
   async function switchRoom(roomId) { currentRoomId = roomId; if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; } seenMessageIds.clear(); loadRooms(); }
-  async function createRoom() {
-    const name = prompt("Room name? (no spaces, like Gaming or Music)"); if (!name) return;
-    const cleanName = name.trim().replace(/\s+/g, '-'); const description = prompt("Room description? (optional)") || '';
-    const permChoice = prompt("Who can post?\nType: everyone, staff_only (announcements), or room_owner_only", "everyone") || 'everyone';
-    const allowed = ['everyone','staff_only','room_owner_only']; const finalPerm = allowed.includes(permChoice.trim()) ? permChoice.trim() : 'everyone';
-    const { data, error } = await supabaseClient.from('rooms').insert({ name: cleanName, description: description, owner_id: currentUser.id, theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '', post_permission: finalPerm, is_official: false }).select().single();
-    if (error) { alert("Could not create room: " + error.message); return; } currentRoomId = data.id; loadRooms();
-  }
-  function showCustomizePanel() {
-    if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can customize this room!"); return; }
-    const themeColor = prompt("Theme color (hex):", currentRoom.theme_color || '#0E5AA8'); if (themeColor === null) return;
-    const bgColor = prompt("Chat background color (hex):", currentRoom.background_color || '#E8F4FF'); if (bgColor === null) return;
-    const bgUrl = prompt("Background image link (or leave blank):", currentRoom.background_url || ''); if (bgUrl === null) return;
-    saveRoomTheme(themeColor, bgColor, bgUrl);
-  }
-  async function saveRoomTheme(themeColor, bgColor, bgUrl) {
-    const { error } = await supabaseClient.from('rooms').update({ theme_color: themeColor, background_color: bgColor, background_url: bgUrl }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
-    if (error) { alert("Could not save: " + error.message); return; } alert("Room design saved!"); loadRooms();
-  }
-  async function resetRoomTheme() {
-    if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can reset!"); return; }
-    if (!confirm("Reset this room back to default?")) return;
-    const { error } = await supabaseClient.from('rooms').update({ theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '' }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
-    if (error) { alert("Could not reset: " + error.message); return; } alert("Theme reset!"); loadRooms();
-  }
-  async function changeRoomPermission() {
-    if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can change this!"); return; }
-    const current = currentRoom.post_permission || 'everyone';
-    const choice = prompt("Who can post?\n\neveryone = anyone\nstaff_only = Owner/Admin/Mod + room owner (Announcements)\nroom_owner_only = only you\n\nCurrent: " + current, current);
-    if (choice === null) return;
-    const allowed = ['everyone','staff_only','room_owner_only']; if (!allowed.includes(choice.trim())) { alert("Must be everyone, staff_only, or room_owner_only"); return; }
-    const { error } = await supabaseClient.from('rooms').update({ post_permission: choice.trim() }).eq('id', currentRoomId).eq('owner_id', currentUser.id);
-    if (error) { alert("Could not change: " + error.message); return; } alert("Permission updated!"); loadRooms();
-  }
-  async function loadMessages() {
-    const { data: messages, error } = await supabaseClient.from('messages').select('*').eq('room_id', currentRoomId).order('created_at', { ascending: true }).limit(50);
-    if (error) { console.log("Load error:", error.message); return; }
-    messageList.innerHTML = ''; seenMessageIds.clear();
-    for (const msg of messages || []) {
-      const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', msg.user_id).maybeSingle();
-      addMessageToScreen({ ...msg, profiles: profile });
-    }
-    messageList.scrollTop = messageList.scrollHeight;
-  }
+  async function createRoom() { const name = prompt("Room name? (no spaces, like Gaming or Music)"); if (!name) return; const cleanName = name.trim().replace(/\s+/g, '-'); const description = prompt("Room description? (optional)") || ''; const permChoice = prompt("Who can post?\nType: everyone, staff_only (announcements), or room_owner_only", "everyone") || 'everyone'; const allowed = ['everyone','staff_only','room_owner_only']; const finalPerm = allowed.includes(permChoice.trim()) ? permChoice.trim() : 'everyone'; const { data, error } = await supabaseClient.from('rooms').insert({ name: cleanName, description: description, owner_id: currentUser.id, theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '', post_permission: finalPerm, is_official: false }).select().single(); if (error) { alert("Could not create room: " + error.message); return; } currentRoomId = data.id; loadRooms(); }
+  function showCustomizePanel() { if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can customize this room!"); return; } const themeColor = prompt("Theme color (hex):", currentRoom.theme_color || '#0E5AA8'); if (themeColor === null) return; const bgColor = prompt("Chat background color (hex):", currentRoom.background_color || '#E8F4FF'); if (bgColor === null) return; const bgUrl = prompt("Background image link (or leave blank):", currentRoom.background_url || ''); if (bgUrl === null) return; saveRoomTheme(themeColor, bgColor, bgUrl); }
+  async function saveRoomTheme(themeColor, bgColor, bgUrl) { const { error } = await supabaseClient.from('rooms').update({ theme_color: themeColor, background_color: bgColor, background_url: bgUrl }).eq('id', currentRoomId).eq('owner_id', currentUser.id); if (error) { alert("Could not save: " + error.message); return; } alert("Room design saved!"); loadRooms(); }
+  async function resetRoomTheme() { if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can reset!"); return; } if (!confirm("Reset this room back to default?")) return; const { error } = await supabaseClient.from('rooms').update({ theme_color: '#0E5AA8', background_color: '#E8F4FF', background_url: '' }).eq('id', currentRoomId).eq('owner_id', currentUser.id); if (error) { alert("Could not reset: " + error.message); return; } alert("Theme reset!"); loadRooms(); }
+  async function changeRoomPermission() { if (!currentRoom || currentRoom.owner_id !== currentUser.id) { alert("Only the room owner can change this!"); return; } const current = currentRoom.post_permission || 'everyone'; const choice = prompt("Who can post?\n\neveryone = anyone\nstaff_only = Owner/Admin/Mod + room owner (Announcements)\nroom_owner_only = only you\n\nCurrent: " + current, current); if (choice === null) return; const allowed = ['everyone','staff_only','room_owner_only']; if (!allowed.includes(choice.trim())) { alert("Must be everyone, staff_only, or room_owner_only"); return; } const { error } = await supabaseClient.from('rooms').update({ post_permission: choice.trim() }).eq('id', currentRoomId).eq('owner_id', currentUser.id); if (error) { alert("Could not change: " + error.message); return; } alert("Permission updated!"); loadRooms(); }
+  async function loadMessages() { const { data: messages, error } = await supabaseClient.from('messages').select('*').eq('room_id', currentRoomId).order('created_at', { ascending: true }).limit(50); if (error) { console.log("Load error:", error.message); return; } messageList.innerHTML = ''; seenMessageIds.clear(); for (const msg of messages || []) { const { data: profile } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges, is_listening, current_song').eq('id', msg.user_id).maybeSingle(); addMessageToScreen({ ...msg, profiles: profile }); } messageList.scrollTop = messageList.scrollHeight; }
   function addMessageToScreen(msg) {
     if (msg.id) { if (seenMessageIds.has(msg.id)) return; seenMessageIds.add(msg.id); }
     const div = document.createElement('div');
     div.style.cssText = "display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:8px 0; background:rgba(255,255,255,0.95); border:1px solid rgba(14,90,168,0.25); border-radius:14px; color:#0A2A5E; word-wrap:break-word; box-shadow:0 2px 8px rgba(0,0,0,0.08);";
-    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/Teko.gif';
+    if (msg.profiles?.is_listening) div.classList.add('listening-bubble');
+    const avatarUrl = msg.profiles?.avatar_url || 'rc_images/xchat_icon_only.png';
     const name = msg.profiles?.username || 'User';
-    let userBadges = msg.profiles?.badges;
-    if (!userBadges || userBadges.length === 0) { const oldRole = msg.profiles?.role || 'user'; userBadges = oldRole === 'user' ? [] : [oldRole]; }
+    let userBadges = msg.profiles?.badges; if (!userBadges || userBadges.length === 0) { const oldRole = msg.profiles?.role || 'user'; userBadges = oldRole === 'user' ? [] : [oldRole]; }
     const badgeMap = { owner: { file: 'owner.png', title: 'Owner' }, admin: { file: 'admin.png', title: 'Admin' }, mod: { file: 'mod.png', title: 'Moderator' }, verified: { file: 'verified.png', title: 'Verified' }, vip: { file: 'vip.png', title: 'VIP' }, test: { file: 'test.png', title: 'Test Account' } };
     let badgeHtml = ''; for (const b of userBadges) { const info = badgeMap[b]; if (info) badgeHtml += `<img src="rc_images/badges/${info.file}" title="${info.title}" style="width:20px; height:20px; object-fit:contain; vertical-align:middle; margin-left:2px;">`; }
-    let timeText = 'Just now';
-    if (msg.created_at) { const d = new Date(msg.created_at); const today = new Date(); const isToday = d.toDateString() === today.toDateString(); const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); timeText = isToday ? `Today ${time}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`; }
-    div.innerHTML = `<img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'"><div style="flex:1;"><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><b style="color:#0E5AA8;">${name}</b>${badgeHtml}<span style="font-size:11px; color:#6b7a8f;">${timeText}</span></div><div style="color:#0A2A5E; margin-top:2px;">${msg.content}</div></div>`;
+    let timeText = 'Just now'; if (msg.created_at) { const d = new Date(msg.created_at); const today = new Date(); const isToday = d.toDateString() === today.toDateString(); const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); timeText = isToday ? `Today ${time}` : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`; }
+    const songText = msg.profiles?.is_listening && msg.profiles?.current_song ? `<div style="font-size:11px; margin-top:4px; font-weight:700; opacity:0.95;">🎵 Listening to: ${msg.profiles.current_song}</div>` : (msg.profiles?.is_listening ? `<div style="font-size:11px; margin-top:4px; font-weight:700; opacity:0.95;">🎵 Listening to music</div>` : '');
+    div.innerHTML = `<img src="${avatarUrl}" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid #0E5AA8; flex-shrink:0;" onerror="this.src='rc_images/xchat_icon_only.png'"><div style="flex:1;"><div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;"><b style="color:#0E5AA8;">${name}</b>${badgeHtml}<span style="font-size:11px; color:#6b7a8f;">${timeText}</span></div><div style="margin-top:2px;">${msg.content}</div>${songText}</div>`;
     messageList.appendChild(div);
   }
-  async function listenForNewMessages() {
-    if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; }
-    currentChannel = supabaseClient.channel('chat-room-' + currentRoomId)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => {
-        if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) return;
-        if (seenMessageIds.has(payload.new.id)) return;
-        const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges').eq('id', payload.new.user_id).maybeSingle();
-        addMessageToScreen({ ...payload.new, profiles: data }); messageList.scrollTop = messageList.scrollHeight;
-      }).subscribe();
-  }
+  async function listenForNewMessages() { if (currentChannel) { await supabaseClient.removeChannel(currentChannel); currentChannel = null; } currentChannel = supabaseClient.channel('chat-room-' + currentRoomId).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${currentRoomId}` }, async (payload) => { if (payload.new.user_id === currentUser.id && payload.new.content === justSentContent && Date.now() - justSentAt < 5000) return; if (seenMessageIds.has(payload.new.id)) return; const { data } = await supabaseClient.from('profiles').select('username, avatar_url, role, badges, is_listening, current_song').eq('id', payload.new.user_id).maybeSingle(); addMessageToScreen({ ...payload.new, profiles: data }); messageList.scrollTop = messageList.scrollHeight; }).subscribe(); }
   async function sendMessage() {
     const text = messageInput.value.trim(); if (!text || !currentUser) return;
-    if (isDmMode) {
-      if (!currentDmUser) { alert("Pick someone to DM first!"); return; }
-      justSentContent = text; justSentAt = Date.now();
-      addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } });
-      messageList.scrollTop = messageList.scrollHeight; messageInput.value = '';
-      const { error } = await supabaseClient.from('direct_messages').insert({ sender_id: currentUser.id, receiver_id: currentDmUser.id, content: text });
-      if (error) alert("DM send error: " + error.message);
-      return;
-    }
+    if (isDmMode) { if (!currentDmUser) { alert("Pick someone to DM first!"); return; } justSentContent = text; justSentAt = Date.now(); addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } }); messageList.scrollTop = messageList.scrollHeight; messageInput.value = ''; const { error } = await supabaseClient.from('direct_messages').insert({ sender_id: currentUser.id, receiver_id: currentDmUser.id, content: text }); if (error) alert("DM send error: " + error.message); return; }
     if (!canSendInRoom()) { alert("This room is read-only - only staff / room owner can post here."); return; }
-    justSentContent = text; justSentAt = Date.now();
-    addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } });
-    messageList.scrollTop = messageList.scrollHeight; messageInput.value = '';
-    const { error } = await supabaseClient.from('messages').insert({ room_id: currentRoomId, user_id: currentUser.id, content: text });
-    if (error) alert("Send error: " + error.message);
+    justSentContent = text; justSentAt = Date.now(); addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } }); messageList.scrollTop = messageList.scrollHeight; messageInput.value = '';
+    const { error } = await supabaseClient.from('messages').insert({ room_id: currentRoomId, user_id: currentUser.id, content: text }); if (error) alert("Send error: " + error.message);
   }
   sendBtn?.addEventListener('click', sendMessage);
   messageInput?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
