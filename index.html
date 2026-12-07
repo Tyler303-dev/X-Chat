@@ -443,19 +443,74 @@
     }
   }
 
-  // === ORBIT PASSIVE LEARNING - Background, no reply ===
+  // === ORBIT LEARNING - VISIBLE TOAST + DOT ===
+  function showOrbitLearnedToast(text) {
+    let toast = document.getElementById('orbit-learn-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'orbit-learn-toast';
+      toast.style.cssText = "position:fixed; bottom:20px; right:20px; background:linear-gradient(135deg,#0E5AA8,#7C3AED); color:white; padding:12px 16px; border-radius:14px; font-size:13px; font-weight:700; box-shadow:0 8px 24px rgba(0,0,0,0.3); z-index:9999; max-width:300px; display:none;";
+      document.body.appendChild(toast);
+    }
+    toast.innerHTML = `🪐 Orbit just learned!<br><span style="font-weight:400; font-size:12px; opacity:0.9;">"${text.slice(0, 60)}"</span><br><span style="font-size:11px; opacity:0.7;">Orbit is getting smarter...</span>`;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 4000);
+  }
+
+  function showOrbitLearningDot() {
+    let dot = document.getElementById('orbit-learning-dot');
+    if (!dot) {
+      dot = document.createElement('div');
+      dot.id = 'orbit-learning-dot';
+      dot.style.cssText = "position:fixed; top:16px; right:16px; background:#0E5AA8; color:white; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:700; z-index:9999; display:none; box-shadow:0 4px 12px rgba(0,0,0,0.2);";
+      dot.innerHTML = '🪐 Orbit is reading...';
+      document.body.appendChild(dot);
+    }
+    dot.style.display = 'block';
+    setTimeout(() => { dot.style.display = 'none'; }, 2000);
+  }
+
+  // === ORBIT PASSIVE LEARNING - Background, no reply, but VISIBLE ===
   async function learnFromRoomMessage(text) {
     if (isDmMode) return;
     if (!text || text.toLowerCase().includes('@orbit')) return;
+    showOrbitLearningDot();
     try {
       const { data: { session } } = await supabaseClient.auth.getSession();
       const token = session?.access_token || "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI";
-      await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
+      const res = await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token, 'apikey': 'sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI' },
         body: JSON.stringify({ message: text, user_id: currentUser.id, sender_id: currentUser.id, username: currentProfile?.username || 'User', is_learning: true, room_id: currentRoomId })
       });
-    } catch(e) {}
+      const out = await res.json();
+      if (out && out.learned) {
+        if (text.length > 10) {
+          showOrbitLearnedToast(text);
+        }
+        console.log("🪐 Orbit learned:", text);
+      } else {
+        console.log("🪐 Orbit saw message, already knew it or skipped:", text, out);
+      }
+    } catch(e) {
+      console.log("Orbit learn error:", e);
+    }
+  }
+
+  // === ORBIT BRAIN VIEWER ===
+  async function showOrbitBrain() {
+    const { data, error } = await supabaseClient.from('bot_knowledge').select('trigger_text, reply_text, learned_from_username, auto_learned, created_at').order('created_at', { ascending: false }).limit(20);
+    if (error) { alert("Could not load Orbit brain: " + error.message); return; }
+    if (!data || data.length === 0) { alert("Orbit hasn't learned anything yet! Chat in a room and Orbit will start learning!"); return; }
+    let msg = `🧠 ORBIT BRAIN - Last ${data.length} things Orbit learned:\n\n`;
+    data.forEach((row, i) => {
+      const when = new Date(row.created_at).toLocaleString();
+      const how = row.auto_learned ? "📖 Learned from room" : "✍️ Taught directly";
+      const who = row.learned_from_username ? ` by ${row.learned_from_username}` : "";
+      msg += `${i+1}. "${row.trigger_text}"\n   ${how}${who} - ${when}\n\n`;
+    });
+    msg += `\nTotal in brain: ${data.length}+ (showing latest 20)`;
+    alert(msg);
   }
 
   let musicBar = document.getElementById('music-bar');
@@ -465,6 +520,18 @@
     musicBar.innerHTML = `<button id="auto-audio-btn" style="padding:8px 14px; border-radius:999px; background:#7C3AED; color:white; border:none; cursor:pointer; font-weight:800;">🎧 Enable Auto-Detect</button><button id="music-toggle-btn" style="padding:8px 14px; border-radius:999px; background:#fff; color:#7C3AED; border:2px solid #7C3AED; cursor:pointer; font-weight:800;">🎵 Manual: OFF</button><input id="music-song-input" type="text" placeholder="Song name (optional)" style="flex:1; min-width:160px; padding:9px 12px; border-radius:999px; border:2px solid #7C3AED; outline:none; font-size:13px;"><div class="audio-level-bar"><div id="audio-level-fill" class="audio-level-fill"></div></div><span id="music-status" style="font-size:12px; color:#6b7a8f; font-weight:600;">Auto-detect is off</span>`;
     messageList.parentNode.insertBefore(musicBar, messageList);
   }
+  // Add Orbit Brain button to music bar
+  setTimeout(() => {
+    const musicBarEl = document.getElementById('music-bar');
+    if (musicBarEl && !document.getElementById('orbit-brain-btn')) {
+      const brainBtn = document.createElement('button');
+      brainBtn.id = 'orbit-brain-btn';
+      brainBtn.textContent = '🧠 Orbit Brain';
+      brainBtn.style.cssText = "padding:8px 14px; border-radius:999px; background:linear-gradient(135deg,#0E5AA8,#7C3AED); color:white; border:none; cursor:pointer; font-weight:800;";
+      brainBtn.onclick = showOrbitBrain;
+      musicBarEl.appendChild(brainBtn);
+    }
+  }, 500);
   let dmBar = document.getElementById('dm-bar');
   if (!dmBar) {
     dmBar = document.createElement('div'); dmBar.id = 'dm-bar';
