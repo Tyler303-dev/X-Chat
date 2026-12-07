@@ -429,7 +429,6 @@
   let unreadByUser = {};
   let myIsListening = false;
 
-  // === AUTO AUDIO DETECTION STATE ===
   let audioStream = null;
   let audioContext = null;
   let analyser = null;
@@ -445,7 +444,6 @@
   const roomControlsEl = document.getElementById('room-controls');
   if (!messageList) return;
 
-  // --- AUTO-CREATE MUSIC / AUDIO BAR ---
   let musicBar = document.getElementById('music-bar');
   if (!musicBar) {
     musicBar = document.createElement('div');
@@ -461,7 +459,6 @@
     messageList.parentNode.insertBefore(musicBar, messageList);
   }
 
-  // --- AUTO-CREATE DM BAR ---
   let dmBar = document.getElementById('dm-bar');
   if (!dmBar) {
     dmBar = document.createElement('div');
@@ -493,10 +490,9 @@
   const musicStatusEl = document.getElementById('music-status');
   const audioLevelFill = document.getElementById('audio-level-fill');
 
-  // === ORBIT BOT TRIGGER - FROM SCRATCH - 401 FIX INCLUDED ===
+  // === ORBIT BOT TRIGGER - FROM SCRATCH ===
   async function triggerOrbit(text) {
     if (isDmMode) return;
-    // Accept both @Orbit and @AI so old messages still work
     if (!text.toLowerCase().includes('@orbit') && !text.toLowerCase().includes('@ai')) return;
     const typingDiv = document.createElement('div');
     typingDiv.id = 'orbit-typing';
@@ -529,7 +525,6 @@
     setTimeout(() => document.getElementById('orbit-typing')?.remove(), 4000);
   }
 
-  // === AUTO DETECT: ASK FOR PERMISSION + LISTEN TO DEVICE AUDIO ===
   async function setListeningInDb(isListening, song) {
     if (!currentUser) return;
     myIsListening = isListening;
@@ -631,7 +626,6 @@
     }
   });
 
-  // --- NOTIFICATIONS ---
   function updateUnreadBadge() {
     if (!dmUnreadBadge) return;
     if (unreadDmCount > 0) { dmUnreadBadge.textContent = unreadDmCount > 99 ? '99+' : unreadDmCount; dmUnreadBadge.style.display = 'flex'; if (dmsTabBtn) dmsTabBtn.style.borderColor = '#DC2626'; document.title = `(${unreadDmCount}) X-Chat - New DM!`; }
@@ -721,7 +715,6 @@
     if (!canSendInRoom()) { alert("This room is read-only - only staff / room owner can post here."); return; }
     justSentContent = text; justSentAt = Date.now(); addMessageToScreen({ content: text, created_at: new Date().toISOString(), profiles: currentProfile || { username: 'You', avatar_url: '', role: 'user', badges: [] } }); messageList.scrollTop = messageList.scrollHeight; messageInput.value = '';
     const { error } = await supabaseClient.from('messages').insert({ room_id: currentRoomId, user_id: currentUser.id, content: text }); if (error) alert("Send error: " + error.message);
-    // === STEP 3: ORBIT TRIGGER - FROM SCRATCH BOT ===
     triggerOrbit(text);
   }
   sendBtn?.addEventListener('click', sendMessage);
