@@ -493,7 +493,7 @@
   const musicStatusEl = document.getElementById('music-status');
   const audioLevelFill = document.getElementById('audio-level-fill');
 
-  // === ORBIT BOT TRIGGER - FROM SCRATCH ===
+  // === ORBIT BOT TRIGGER - FROM SCRATCH - 401 FIX INCLUDED ===
   async function triggerOrbit(text) {
     if (isDmMode) return;
     // Accept both @Orbit and @AI so old messages still work
@@ -506,11 +506,13 @@
     messageList.scrollTop = messageList.scrollHeight;
     try {
       const cleanMessage = text.replace(/@orbit|@ai/gi, '').trim() || text;
-            await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      const token = session?.access_token || "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI";
+      const res = await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI',
+          'Authorization': 'Bearer ' + token,
           'apikey': 'sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI'
         },
         body: JSON.stringify({
@@ -520,6 +522,9 @@
           username: currentProfile?.username || 'User'
         })
       });
+      console.log("Orbit status:", res.status);
+      const out = await res.text();
+      console.log("Orbit reply:", out);
     } catch (e) { console.log("Orbit error:", e); }
     setTimeout(() => document.getElementById('orbit-typing')?.remove(), 4000);
   }
