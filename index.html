@@ -392,7 +392,7 @@
   .listening-bubble b { color: #FFD700 !important; }
   .listening-bubble div { color: white !important; }
   .listening-bubble span { color: rgba(255,255,255,0.85) !important; }
-  @keyframes musicPulse { 0% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); } 50% { transform: scale(1.02); box-shadow: 0 0 28px rgba(236,72,153,0.9), 0 0 40px rgba(124,58,237,0.5); } 100% { transform: scale(1); box-shadow: 0 0 10px rgba(236,72,153,0.4); } }
+  @keyframes musicPulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
   .audio-level-bar { height:6px; background:#E2E8F0; border-radius:999px; overflow:hidden; width:100px; }
   .audio-level-fill { height:100%; width:0%; background:linear-gradient(90deg,#7C3AED,#EC4899); transition:width 0.1s; }
   #terms-v2-modal { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:9999; display:none; align-items:center; justify-content:center; padding:16px; }
@@ -400,6 +400,192 @@
   #announcement-modal { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10000; display:none; align-items:center; justify-content:center; padding:16px; }
   #announcement-box { background:white; max-width:520px; width:100%; max-height:85vh; overflow:auto; border-radius:18px; padding:22px; color:#0A2A5E; border:3px solid #FFD700; }
   #system-event-modal { position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:10001; display:none; align-items:center; justify-content:center; padding:16px; }
-  #system-event-box { background:white; max-width:520px; width:100%; max  </div>
+  #system-event-box { background:white; max-width:520px; width:100%; max-height:85vh; overflow:auto; border-radius:18px; padding:22px; color:#0A2A5E; border:3px solid #0E5AA8; }
+  .sys-event-btn { width:100%; text-align:left; padding:12px; margin-bottom:8px; border-radius:12px; border:2px solid #E2E8F0; background:#F8FAFC; cursor:pointer; font-weight:700; font-size:14px; color:#0A2A5E; }
+  .sys-event-btn:hover { border-color:#0E5AA8; background:#E8F4FF; }
+  #xchat-debug { background:#FEE2E2; color:#991B1B; padding:10px; border-radius:10px; font-size:12px; margin-bottom:10px; display:none; white-space:pre-wrap; }
+</style>
+<div id="xchat-debug"></div>
+<div id="terms-v2-modal"><div id="terms-v2-box">
+  <h2 style="margin:0 0 8px;">📜 X-Chat Terms v2 - Orbit Learning</h2>
+  <p style="font-size:13px; line-height:1.6; white-space:pre-wrap;">Welcome to X-Chat! By using X-Chat you agree to:
+
+1. Be kind. No bullying, spam, or hate.
+2. Respect staff, mods, and other users.
+3. ORBIT AI LEARNING (NEW IN V2): Orbit is X-Chat's from-scratch bot built by Tyler O'Dell. When you chat in PUBLIC ROOMS, Orbit may read those messages to learn new words, slang, phrases, and conversation patterns to get smarter and reply better.
+4. Orbit does NOT read your private DMs to learn, unless you are DMing Orbit directly. Your DMs with other people stay private.
+5. Orbit does NOT share what it learns with other sites. What it learns stays inside X-Chat.
+6. You can opt out anytime by DMing Orbit: "opt out of learning"
+7. You can ask Orbit what it learned from you: "what did you learn from me"
+8. Tyler may update terms. When terms update, you will be asked to agree again.</p>
+  <label style="display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:12px 0;"><input id="terms-v2-check" type="checkbox"> I agree to Terms v2, including letting Orbit learn from my public room messages to get smarter.</label>
+  <button id="terms-v2-agree" style="width:100%; padding:12px; border-radius:999px; background:#0E5AA8; color:white; border:none; font-weight:800; cursor:pointer;">Agree & Continue to X-Chat</button>
+</div></div>
+<div id="announcement-modal"><div id="announcement-box">
+  <div style="display:flex; align-items:center; gap:8px;"><span style="font-size:28px;">📢</span><span id="announcement-count" style="background:#DC2626; color:white; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">1 NEW</span></div>
+  <h2 id="announcement-title" style="margin:8px 0;">Announcement</h2>
+  <p id="announcement-content" style="font-size:14px; line-height:1.6; white-space:pre-wrap; background:#FFF7ED; padding:12px; border-radius:12px; border:1px solid #FDBA74;"></p>
+  <p id="announcement-meta" style="font-size:12px; color:#6b7a8f; margin:8px 0;"></p>
+  <button id="announcement-gotit" style="width:100%; padding:12px; border-radius:999px; background:#0E5AA8; color:white; border:none; font-weight:800; cursor:pointer;">Got It & Continue to X-Chat ✅</button>
+</div></div>
+<div id="system-event-modal"><div id="system-event-box">
+  <h2 style="margin:0 0 4px;">⚙️ System Events</h2>
+  <p style="font-size:13px; color:#6b7a8f; margin:0 0 14px;">Pick an event. System will post it in ALL rooms, DM ALL users, and show an Announcement popup.</p>
+  <button class="sys-event-btn" data-event="maintenance">🛠️ Website will be going under maintenance</button>
+  <button class="sys-event-btn" data-event="back_online">✅ Website is back online</button>
+  <button class="sys-event-btn" data-event="new_feature">✨ New feature released!</button>
+  <button class="sys-event-btn" data-event="restart">🔄 Server restart in 10 minutes</button>
+  <button class="sys-event-btn" data-event="update">📢 Important update</button>
+  <button class="sys-event-btn" data-event="custom">✏️ Custom System message...</button>
+  <button id="system-event-close" style="width:100%; padding:10px; margin-top:8px; border-radius:999px; background:#fff; color:#0E5AA8; border:2px solid #0E5AA8; font-weight:700; cursor:pointer;">Cancel</button>
+</div></div>
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+  function showDebug(msg) {
+    const el = document.getElementById('xchat-debug');
+    if (el) { el.style.display = 'block'; el.textContent = 'X-Chat Debug: ' + msg; }
+    console.log('X-Chat Debug:', msg);
+  }
+  // === AUTO-CREATE MISSING ELEMENTS - THIS FIXES BLANK CHAT ===
+  function ensureEl(id, tag, style, parent) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement(tag);
+      el.id = id;
+      if (style) el.style.cssText = style;
+      (parent || document.body).appendChild(el);
+      console.log('X-Chat auto-created missing element:', id);
+    }
+    return el;
+  }
+  // Find where RocketCake put stuff, or just use body
+  const anchor = document.getElementById('room-list')?.parentNode || document.body;
+  ensureEl('room-list', 'div', 'display:flex; gap:8px; align-items:center; margin-bottom:10px;', anchor);
+  ensureEl('room-controls', 'div', 'display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;', anchor);
+  ensureEl('room-name', 'div', 'font-weight:800; font-size:18px; color:#0E5AA8; margin-bottom:8px;', anchor);
+  const messageListEl = ensureEl('message-list', 'div', 'height:400px; overflow-y:auto; background:#E8F4FF; padding:15px; border-radius:14px; margin-bottom:10px;', anchor);
+  // Input row - create if missing
+  let inputRow = document.getElementById('xchat-input-row');
+  if (!inputRow) {
+    inputRow = document.createElement('div');
+    inputRow.id = 'xchat-input-row';
+    inputRow.style.cssText = 'display:flex; gap:8px; margin-bottom:10px;';
+    anchor.appendChild(inputRow);
+  }
+  let msgInput = document.getElementById('message-input');
+  if (!msgInput) {
+    msgInput = document.createElement('input');
+    msgInput.id = 'message-input';
+    msgInput.type = 'text';
+    msgInput.placeholder = 'Type a message...';
+    msgInput.style.cssText = 'flex:1; padding:12px; border-radius:999px; border:2px solid #0E5AA8; outline:none;';
+    inputRow.appendChild(msgInput);
+  }
+  let sendBtnEl = document.getElementById('send-btn');
+  if (!sendBtnEl) {
+    sendBtnEl = document.createElement('button');
+    sendBtnEl.id = 'send-btn';
+    sendBtnEl.textContent = 'Send';
+    sendBtnEl.style.cssText = 'padding:12px 20px; border-radius:999px; background:#0E5AA8; color:white; border:none; font-weight:800; cursor:pointer;';
+    inputRow.appendChild(sendBtnEl);
+  }
+
+  window.mySupabase = window.mySupabase || window.supabase.createClient("https://skwvzcmocvvspkdwkqpn.supabase.co", "sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI");
+  const supabaseClient = window.mySupabase;
+  const SYSTEM_USER_ID = '6010a572-4e51-4442-bb95-d74f08202c66';
+  let currentUser = null; let currentProfile = null; let currentRoomId = null; let currentRoom = null; let currentChannel = null; let dmNotifyChannel = null; let justSentContent = ''; let justSentAt = 0; let seenMessageIds = new Set(); let isDmMode = false; let currentDmUser = null; let unreadDmCount = 0; let unreadByUser = {}; let myIsListening = false;
+  let audioStream = null; let audioContext = null; let analyser = null; let audioCheckInterval = null; let autoDetectOn = false; let lastLoudTime = 0;
+  let pendingAnnouncements = []; let currentAnnouncementIndex = 0;
+  const messageList = document.getElementById('message-list'); const messageInput = document.getElementById('message-input'); const sendBtn = document.getElementById('send-btn'); const roomListEl = document.getElementById('room-list'); const roomControlsEl = document.getElementById('room-controls');
+  if (!messageList) { showDebug('message-list still missing after auto-create. RocketCake is blocking it.'); return; }
+  showDebug('Chat code loaded. Checking login...');
+
+  async function checkTermsV2() {
+    if (!currentUser) return;
+    const modal = document.getElementById('terms-v2-modal');
+    const agreed = currentProfile?.terms_agreed_version || 1;
+    if (agreed >= 2) { if (modal) modal.style.display = 'none'; return false; }
+    if (modal) modal.style.display = 'flex';
+    const agreeBtn = document.getElementById('terms-v2-agree');
+    const check = document.getElementById('terms-v2-check');
+    if (agreeBtn && !agreeBtn.dataset.bound) {
+      agreeBtn.dataset.bound = '1';
+      agreeBtn.onclick = async () => {
+        if (!check.checked) { alert("Please check the box to agree to Terms v2!"); return; }
+        const { error } = await supabaseClient.from('profiles').update({ terms_agreed_version: 2 }).eq('id', currentUser.id);
+        if (error) { alert("Could not save agreement: " + error.message); return; }
+        if (currentProfile) currentProfile.terms_agreed_version = 2;
+        if (modal) modal.style.display = 'none';
+        checkAnnouncements();
+      };
+    }
+    return true;
+  }
+  async function checkAnnouncements() {
+    if (!currentUser) return;
+    if ((currentProfile?.terms_agreed_version || 1) < 2) return;
+    const { data: all } = await supabaseClient.from('announcements').select('*').eq('is_active', true).order('created_at', { ascending: true });
+    if (!all || all.length === 0) return;
+    const { data: read } = await supabaseClient.from('announcement_reads').select('announcement_id').eq('user_id', currentUser.id);
+    const readIds = new Set((read || []).map(r => r.announcement_id));
+    pendingAnnouncements = all.filter(a => !readIds.has(a.id));
+    if (pendingAnnouncements.length === 0) return;
+    currentAnnouncementIndex = 0;
+    showCurrentAnnouncement();
+  }
+  function showCurrentAnnouncement() {
+    if (currentAnnouncementIndex >= pendingAnnouncements.length) { document.getElementById('announcement-modal').style.display = 'none'; return; }
+    const a = pendingAnnouncements[currentAnnouncementIndex];
+    const modal = document.getElementById('announcement-modal');
+    document.getElementById('announcement-title').textContent = a.title;
+    document.getElementById('announcement-content').textContent = a.content;
+    document.getElementById('announcement-meta').textContent = `From ${a.created_by_username || 'X-Chat Team'} • ${new Date(a.created_at).toLocaleString()}`;
+    const remaining = pendingAnnouncements.length - currentAnnouncementIndex;
+    document.getElementById('announcement-count').textContent = remaining > 1 ? `${remaining} NEW` : `1 NEW`;
+    document.getElementById('announcement-gotit').textContent = remaining > 1 ? `Got It & Next Announcement ➡️ (${currentAnnouncementIndex + 1}/${pendingAnnouncements.length})` : `Got It & Continue to X-Chat ✅`;
+    modal.style.display = 'flex';
+    const btn = document.getElementById('announcement-gotit');
+    if (!btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.onclick = async () => {
+        const current = pendingAnnouncements[currentAnnouncementIndex];
+        await supabaseClient.from('announcement_reads').insert({ announcement_id: current.id, user_id: currentUser.id });
+        currentAnnouncementIndex++;
+        showCurrentAnnouncement();
+      };
+    }
+  }
+  const SYSTEM_EVENTS = {
+    maintenance: { title: '🛠️ Website Maintenance Soon', content: 'Heads up! X-Chat will be going under maintenance soon. The website may be down for a bit while Tyler makes it better. Please save anything important and hang tight — we will be back soon! Thank you for your patience! 💙 - System' },
+    back_online: { title: '✅ Website Is Back Online!', content: 'Good news! X-Chat is back online! Maintenance is done. Thanks for waiting! Come back and chat! 💙 - System' },
+    new_feature: { title: '✨ New Feature Released!', content: 'A new feature just dropped on X-Chat! Go check it out! If you find any bugs, let Tyler know. Have fun! ✨ - System' },
+    restart: { title: '🔄 Server Restart in 10 Minutes', content: 'Heads up! The server will restart in 10 minutes. You might get disconnected for a moment — just refresh and you will be back in! Thanks! 🔄 - System' },
+    update: { title: '📢 Important Update', content: 'Important update from X-Chat! Please read the announcement popup for details. Thanks for being part of X-Chat! 💙 - System' }
+  };
+  function openSystemEventMenu() {
+    if (!isWebsiteOwner()) { alert("Only the website owner can send System events!"); return; }
+    document.getElementById('system-event-modal').style.display = 'flex';
+  }
+  function closeSystemEventMenu() { document.getElementById('system-event-modal').style.display = 'none'; }
+  async function sendSystemEvent(eventKey) {
+    closeSystemEventMenu();
+    let title, content;
+    if (eventKey === 'custom') {
+      title = prompt("System announcement title?");
+      if (!title) return;
+      content = prompt("System message?");
+      if (!content) return;
+      content = content + " - System";
+    } else {
+      const preset = SYSTEM_EVENTS[eventKey];
+      title = preset.title; content = preset.content;
+      const custom = prompt(`Edit message if you want (or press OK to send as-is):\n\nTitle: ${title}`, content);
+      if (custom === null) return; content = custom;
+    }
+    if (!confirm(`Send this as SYSTEM to EVERYONE?\n\nTitle: ${title}\n\n${content}`)) return;
+    try {
+      const { data: rooms } = await supabaseClient.from('rooms').select('id, name');
+      for (const room of (rooms || [])) {
+        await supabaseClient.from('messages').insert({ room_id: room.id  </div>
 </body>
 </html>
