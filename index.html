@@ -506,9 +506,13 @@
     messageList.scrollTop = messageList.scrollHeight;
     try {
       const cleanMessage = text.replace(/@orbit|@ai/gi, '').trim() || text;
-      await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
+            await fetch('https://skwvzcmocvvspkdwkqpn.supabase.co/functions/v1/ai-chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI',
+          'apikey': 'sb_publishable__RfjdUgmYQMJ8SNSEUP29A_K0CCJ0gI'
+        },
         body: JSON.stringify({
           message: cleanMessage,
           room_id: currentRoomId,
